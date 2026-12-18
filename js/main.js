@@ -53,7 +53,7 @@ const peerSlot = new Map(); // host: peer id -> slot
 let match = null;       // host only
 let view = null;        // what gets drawn: { snap, cd, stars, rtw, banner }
 const remoteIn = {};    // host: slot -> { dx, dy, ax, ay, p, lastP, q: number of this input, n: ticks used }
-const effects = { waves: [], puffs: [] };
+const effects = { waves: [], puffs: [], hits: [] };
 let guestView = null;   // guest: instant own movement, even movement for everyone else
 
 const defaultSettings = () => ({ bots: true, rounds: 3, arena: 'random' });
@@ -465,7 +465,8 @@ function handleEvents(ev, snap) {
     if (e.k === 'wave') effects.waves.push({ side: e.side, t: 0 });
     if ((e.k === 'die' || e.k === 'pickup' || e.k === 'shield') && snap) {
       const p = snap.players.find(q => q.slot === e.slot);
-      if (p) for (let n = 0; n < 8; n++) effects.puffs.push({ x: p.x + (Math.random() - 0.5) * 0.8, y: p.y + (Math.random() - 0.5) * 0.5, t: 0, life: 0.6, color: e.k === 'die' ? '#ffffff' : e.k === 'shield' ? '#9ff0ff' : '#ffe27a' });
+      if (p) effects.hits.push({ k: e.k, item: e.item, x: p.x, y: p.y, t: 0, me: e.slot === mySlot });
+      if (p) for (let n = 0; n < 8; n++) effects.puffs.push({ only2D: e.k !== 'die', x: p.x + (Math.random() - 0.5) * 0.8, y: p.y + (Math.random() - 0.5) * 0.5, t: 0, life: 0.6, color: e.k === 'die' ? '#ffffff' : e.k === 'shield' ? '#9ff0ff' : '#ffe27a' });
       if (e.k === 'die' && e.slot === mySlot && navigator.vibrate) navigator.vibrate(200);
     }
   }
@@ -570,10 +571,11 @@ function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
   const time = now / 1000;
   // effects
-  for (const list of [effects.waves, effects.puffs]) {
+  for (const list of [effects.waves, effects.puffs, effects.hits]) {
     for (const f of list) f.t += dt;
   }
   effects.waves = effects.waves.filter(f => f.t < 0.8);
+  effects.hits = effects.hits.filter(f => f.t < 0.5);
   effects.puffs = effects.puffs.filter(f => f.t < f.life);
 
   // music: calm in menus, upbeat in matches, faster in overtime

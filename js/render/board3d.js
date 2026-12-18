@@ -6,6 +6,7 @@ import { paintPlayer, specialTiles } from './draw.js';
 import { drawItemIcon, ITEM_COLORS } from './icons.js';
 import { setThree, rand, lam, color, tex, roundBox, lying, instances, put } from './kit3d.js';
 import { makeTheme } from './themes3d.js';
+import { makeFx } from './fx3d.js';
 
 const THREE_URL = 'https://unpkg.com/three@0.170.0/build/three.module.min.js';
 const ELEV = 62 * Math.PI / 180;       // camera height angle
@@ -99,6 +100,7 @@ function build() {
   B.puff = inst(new T.SphereGeometry(0.5, 10, 8), lam({ color: '#fff', emissive: '#555', transparent: true, opacity: 0.85 }), 120, { cast: false, receive: false }); B.puff.renderOrder = 5;
   for (const m of [B.bit, B.puff]) m.setColorAt(0, color('#fff'));
 
+  B.fx = makeFx(T, scene); B.icons = [];
   // power-up tiles
   B.itemBase = roundBox(0.84, 0.16, 0.84, 0.07); B.itemFace = lying(0.8); B.itemMat = {};
   for (const k of Object.keys(ITEM_COLORS)) B.itemMat[k] = [lam({ color: ITEM_COLORS[k] }), new T.MeshBasicMaterial({ map: tex(256, 256, g => drawItemIcon(g, k, 0, 0, 256)), transparent: true })];
@@ -158,7 +160,7 @@ export function fit3D(cw, ch, rect) {
   cam.setViewOffset(cw, ch, dx, dy, cw, ch);
   return B.fit = { key, dist: hi, t: (b.x1 - b.x0) / W, ox: b.x0 - dx, oy: b.y0 - dy };
 }
-function follow(snap, dt, playing) {
+function follow(snap, dt, playing, time) {
   let zoom = 1, fx = 7, fz = 6;
   const live = snap.players.filter(p => p.alive), lim = (a, m) => Math.max(-m, Math.min(m, a));
   if (playing && live.length) { // move in as far as possible with everyone alive (and the squares around them) in view
@@ -168,7 +170,8 @@ function follow(snap, dt, playing) {
   }
   const e = 1 - Math.exp(-dt * 1.5);
   B.focus.lerp(B.v.set(fx, 0, fz), e); B.zoom += (zoom - B.zoom) * e;
-  place(B.focus, B.fit.dist / B.zoom);
+  const [sx, sy] = B.fx.shake(time);
+  place(B.v.set(B.focus.x + sx, 0, B.focus.z + sy), B.fit.dist / B.zoom);
 }
 
 // ---------- every frame ----------
@@ -178,12 +181,12 @@ export function render3D(cw, ch, rect, view) {
   tuneQuality(dt);
   const dpr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][quality]), key = cw + 'x' + ch;
   if (dprNow !== dpr || sizeKey !== key) { R.setPixelRatio(dpr); R.setSize(cw, ch, false); dprNow = dpr; sizeKey = key; }
-  if (snap.tick < B.tick) { B.grid = ''; B.fires.clear(); B.bits.length = 0; B.falling.clear(); B.focus.set(7, 0, 6); B.zoom = 1; } // a new round
-  B.tick = snap.tick;
+  if (snap.tick < B.tick) { B.grid = ''; B.fires.clear(); B.bits.length = 0; B.falling.clear(); B.focus.set(7, 0, 6); B.zoom = 1; B.fx.clear(); } // a new round
+  B.tick = snap.tick; B.me = snap.players.find(p => p.slot === view.meSlot);
   const fit = fit3D(cw, ch, rect);
-  follow(snap, dt, view.playing);
+  follow(snap, dt, view.playing, time);
   B.fireMat.uniforms.uT.value = time % 1000;
-  updateGrid(snap, time); updateFire(snap, time); updateItems(snap, time); updateBombs(snap, time); updatePlayers(snap, view); updateSmall(snap, view);
+  updateGrid(snap, time); updateFire(snap, time); updateItems(snap, time); updateBombs(snap, time); updatePlayers(snap, view); updateSmall(snap, view); B.fx.update(time, quality);
   R.render(scene, cam);
   return fit;
 }
@@ -230,7 +233,7 @@ function breakCrate(i, time) {
 const FADE = 0.2;
 function updateFire(snap, time) {
   const burning = new Set(snap.burns), now = new Set([...snap.flames, ...snap.burns]);
-  for (const i of now) { const f = B.fires.get(i); if (!f || f.off) B.fires.set(i, { t0: time, off: 0, brick: burning.has(i) }); }
+  for (const i of now) { const f = B.fires.get(i); if (!f || f.off) { B.fires.set(i, { t0: time, off: 0, brick: burning.has(i) }); B.fx.scorch(i, i % W, (i / W) | 0, time); } }
   let n = 0;
   for (const [i, f] of B.fires) {
     if (!now.has(i) && !f.off) f.off = time;
@@ -279,7 +282,7 @@ function updateBombs(snap, time) {
       }
       for (const m of [ball, cap, rope]) m.castShadow = true;
       tilt.add(cap, rope, spark);
-      grp.add(ball, tilt, shine, dot); scene.add(grp); b = { grp, mat, spark, t0: time }; B.bombs.set(id, b);
+      grp.add(ball, tilt, shine, dot); scene.add(grp); b = { grp, mat, spark, t0: time }; B.bombs.set(id, b); B.fx.land(x, z, time);
     }
     const k = fuse / FUSE, age = time - b.t0, last = Math.max(0, 1 - fuse / 24);
     const beat = Math.sin(time * (k < 0.3 ? 22 : 9)), land = age < 0.22 ? 1 + 0.25 * Math.sin(age / 0.22 * Math.PI * 2) * (1 - age / 0.22) : 1;
@@ -288,7 +291,11 @@ function updateBombs(snap, time) {
     b.mat.emissive.set(k < 0.3 && beat > 0 ? '#c81e10' : '#000');
     b.spark.scale.setScalar(0.42 + Math.random() * 0.3);
   }
-  for (const [id, b] of B.bombs) if (!seen.has(id)) { scene.remove(b.grp); b.mat.dispose(); b.spark.material.dispose(); B.bombs.delete(id); }
+  for (const [id, b] of B.bombs) if (!seen.has(id)) {
+    const x = Math.round(b.grp.position.x), z = Math.round(b.grp.position.z - 0.06);
+    if (snap.flames.includes(z * W + x)) B.fx.blast(x, z, time, B.me ? Math.max(0, 1 - (Math.abs(B.me.x - x) + Math.abs(B.me.y - z)) / 10) : 0.3);
+    scene.remove(b.grp); b.mat.dispose(); b.spark.material.dispose(); B.bombs.delete(id);
+  }
 }
 
 function updatePlayers(snap, view) {
@@ -327,8 +334,21 @@ function updateSmall(snap, { time, effects }) {
   }
   B.bit.count = n; B.bit.instanceMatrix.needsUpdate = B.bit.instanceColor.needsUpdate = true;
   n = 0;
+  for (const h of effects.hits) { // one-time moments reported by the game
+    if (h.seen) continue; h.seen = true;
+    if (h.k === 'die') B.fx.knock(h.x, h.y, time, h.me);
+    else if (h.k === 'shield') B.fx.shield(h.x, h.y, time);
+    else {
+      B.fx.pickup(h.x, h.y, ITEM_COLORS[h.item] || '#ffe27a', time);
+      const m = new T.Sprite(new T.SpriteMaterial({ map: B.itemMat[h.item][1].map, transparent: true, depthTest: false })); m.renderOrder = 8; scene.add(m); B.icons.push({ m, x: h.x, z: h.y, t0: time });
+    }
+  }
+  B.icons = B.icons.filter(q => { // the power-up's picture floats up from whoever took it
+    const k = (time - q.t0) / 0.85; if (k >= 1 || k < 0) { scene.remove(q.m); q.m.material.dispose(); return false; }
+    q.m.position.set(q.x, 1.35 + 0.75 * (1 - (1 - k) * (1 - k)), q.z); q.m.scale.setScalar(0.62 * Math.min(1, k * 7)); q.m.material.opacity = Math.min(1, (1 - k) * 2.5); return true;
+  });
   for (const f of effects.puffs) {
-    if (n >= 120) break;
+    if (n >= 120) break; if (f.only2D) continue;
     const k = f.t / f.life; put(B.puff, n, f.x, 0.5 + k * 0.9, f.y, 0.24 * (1 - k * k)); B.puff.setColorAt(n, color(f.color)); n++;
   }
   B.puff.count = n; B.puff.instanceMatrix.needsUpdate = B.puff.instanceColor.needsUpdate = true;
