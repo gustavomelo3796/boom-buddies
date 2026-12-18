@@ -1,6 +1,6 @@
 // One standard bot: stays out of danger, breaks bricks, grabs power-ups, hunts players.
 import * as C from './constants.js';
-import { ventGlowing, bombAt } from './sim.js';
+import { bombAt, inWave } from './sim.js';
 
 const { W, H, FLOOR, WALL, BRICK, BLOCK } = C;
 const idx = (x, y) => y * W + x;
@@ -24,6 +24,9 @@ export function dangerMap(s, extraBomb = null, unseen = null) {
     const t = (s.tick + v.offset) % C.VENT_CYCLE;
     const until = C.VENT_CYCLE - t;
     if (until <= C.VENT_WARN + 40) forBlast(s, v.i % W, (v.i / W) | 0, 1, i => { danger[i] = Math.min(danger[i], until); });
+  }
+  if (s.arenaId === 'beach' && s.wave.warn > 0) {
+    for (let i = 0; i < W * H; i++) if (inWave(s.wave.side, i % W, (i / W) | 0)) danger[i] = Math.min(danger[i], s.wave.warn);
   }
   if (s.closing) {
     let n = 0;

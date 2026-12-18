@@ -2,7 +2,8 @@
 // makeTheme(id) returns { group, sky, light, bits, wall, stone, crate, update }.
 //   wall / stone / crate: lists of parts { m, y, pick? }; the board puts every part on each matching square.
 //   update({ snap, time, meSlot, spectator, effects }): moves the arena's special things each frame.
-import { W, H, VENT_CYCLE, VENT_WARN } from '../game/constants.js';
+import { W, H, VENT_CYCLE, VENT_WARN, WAVE_ROWS } from '../game/constants.js';
+import { inWave } from '../game/sim.js';
 import { specialTiles } from './draw.js';
 import { rand, lam, color, tex, tiled, roundBox, leafy, lying, star, merge, coloured, instances, put, done } from './kit3d.js';
 
@@ -59,6 +60,13 @@ function sprinkle(group, geo, n, colours, seed = 71) {
     put(m, c, x, 0.02, z, 1, 1, 1, k); m.setColorAt(c, color(colours[k % colours.length])); c++;
   }
   done(m, c); return m;
+}
+
+// Round signs that always show on top: a number or a "!".
+function badge(group, txt, bg, size) {
+  const map = tex(128, 128, (g) => { g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fillStyle = bg; g.fill(); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = '900 84px "Baloo 2", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 70); });
+  const p = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthTest: false }));
+  p.scale.setScalar(size); p.renderOrder = 9; p.visible = false; group.add(p); return p;
 }
 
 // ---------- Sunny Park ----------
@@ -208,9 +216,7 @@ function beach(group) {
   const froth = instances(group, ball(0.5, 10), lam({ color: '#fff', emissive: '#777', transparent: true }), 80, { cast: false, receive: false, order: 6 });
   const tri = new T.Shape(); tri.moveTo(0.3, 0); tri.lineTo(-0.14, 0.24); tri.lineTo(-0.14, -0.24); const triG = new T.ShapeGeometry(tri); triG.rotateX(-PI / 2);
   const arrows = instances(group, triG, top({ color: '#fff' }), 8, { cast: false, receive: false, order: 6 });
-  const badge = (txt, bg) => top({ map: tex(128, 128, (g) => { g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fillStyle = bg; g.fill(); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = '900 84px "Baloo 2", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 70); }) });
-  const sprite = (m, s) => { const p = new T.Sprite(new T.SpriteMaterial({ map: m.map, transparent: true, depthTest: false })); p.scale.setScalar(s); p.renderOrder = 9; p.visible = false; group.add(p); return p; };
-  const nums = [1, 2, 3].map(n => sprite(badge(String(n), '#1b5fd1'), 1.05)), alerts = [0, 1, 2, 3].map(() => sprite(badge('!', '#e5281e'), 0.62));
+  const nums = [1, 2, 3, 4].map(n => badge(group, String(n), '#1b5fd1', 1.15)), alerts = [0, 1, 2, 3].map(() => badge(group, '!', '#e5281e', 0.62));
   // u: squares along the row, d: squares in from the outer wall
   const spot = (side, u, d) => side === 'top' ? [0.5 + u, 0.5 + d] : side === 'bottom' ? [0.5 + u, H - 1.5 - d] : side === 'left' ? [0.5 + d, 0.5 + u] : [W - 1.5 - d, 0.5 + u];
   return {
@@ -223,24 +229,23 @@ function beach(group) {
       const b = 1 + Math.sin(time * 1.3) * 0.012; foam.scale.set(b, 1, b); shallow.scale.set(2 - b, 1, 2 - b);
       const warn = snap.wave, hit = effects.waves[effects.waves.length - 1]; let n = 0;
       row.visible = water.visible = arrows.visible = !!warn; crest.visible = !!hit;
-      nums.forEach((s, k) => { s.visible = !!warn && Math.min(3, Math.max(1, Math.ceil(warn[1] * 3))) === k + 1; });
+      nums.forEach((s, k) => { s.visible = !!warn && Math.min(4, Math.max(1, Math.ceil(warn[1] * 4))) === k + 1; });
       if (warn) {
         const [side, left] = warn, k = 1 - left, flat = side === 'top' || side === 'bottom', len = flat ? W - 2 : H - 2, pulse = 0.5 + 0.5 * Math.sin(time * (8 + k * 14));
-        const [cx, cz] = spot(side, len / 2, 0.5);
-        row.position.set(cx, 0.03, cz); row.scale.set(flat ? len : 1, 1, flat ? 1 : len); row.material.map.repeat.set(flat ? len : 1, flat ? 1 : len); row.material.map.offset.x = -(time * 1.2) % 1; row.material.opacity = 0.5 + 0.2 * k + 0.2 * pulse;
+        const [cx, cz] = spot(side, len / 2, WAVE_ROWS / 2);
+        row.position.set(cx, 0.03, cz); row.scale.set(flat ? len : WAVE_ROWS, 1, flat ? WAVE_ROWS : len); row.material.map.repeat.set(flat ? len : WAVE_ROWS, flat ? WAVE_ROWS : len); row.material.map.offset.x = -(time * 1.2) % 1; row.material.opacity = 0.5 + 0.2 * k + 0.2 * pulse;
         const deep = 0.6 + k * 1.15, h = 0.98 + 0.12 * k + Math.sin(time * 5) * 0.03, [wx, wz] = spot(side, len / 2, -1.9 + deep / 2); // the sea climbs over the wall
         water.position.set(wx, h / 2 - 0.02, wz); water.scale.set(flat ? W + 0.4 : deep, h, flat ? deep : H + 0.4);
         for (let m = 0; m < len * 2; m++) { const [x, z] = spot(side, m / 2 + 0.25, -1.9 + deep + Math.sin(m * 1.9 + time * 6) * 0.06); put(froth, n++, x, h, z, 0.3 + 0.1 * Math.sin(m * 2.7 + time * 5)); }
         const dir = { top: -PI / 2, bottom: PI / 2, left: 0, right: PI }[side]; let a = 0;
-        for (let m = 0; m < len; m += 2) { const [x, z] = spot(side, m + 0.5, 0.5 + Math.sin(time * 10) * 0.08); put(arrows, a++, x, 0.06, z, 1, 1, 1, dir); }
+        for (let m = 0; m < len; m += 2) { const [x, z] = spot(side, m + 0.5, WAVE_ROWS / 2 + Math.sin(time * 10) * 0.08); put(arrows, a++, x, 0.06, z, 1, 1, 1, dir); }
         done(arrows, a); arrows.material.opacity = 0.6 + 0.4 * pulse;
         nums.forEach(s => s.position.set(cx, 0.8, cz));
       }
-      const at = { top: p => Math.round(p.y) === 1, bottom: p => Math.round(p.y) === H - 2, left: p => Math.round(p.x) === 1, right: p => Math.round(p.x) === W - 2 };
-      alerts.forEach((s, k) => { const p = warn && snap.players[k]; s.visible = !!p && p.alive && at[warn[0]](p); if (s.visible) s.position.set(p.x + (p.x > W / 2 ? -0.75 : 0.75), 1.5 + Math.abs(Math.sin(time * 8)) * 0.3, p.y + 0.3); });
+      alerts.forEach((s, k) => { const p = warn && snap.players[k]; s.visible = !!p && p.alive && inWave(warn[0], Math.round(p.x), Math.round(p.y)); if (s.visible) s.position.set(p.x + (p.x > W / 2 ? -0.75 : 0.75), 1.5 + Math.abs(Math.sin(time * 8)) * 0.3, p.y + 0.3); });
       if (hit) { // a curling wave sweeps in, then drains away
         const k = Math.min(1, hit.t / 0.8), side = hit.side, flat = side === 'top' || side === 'bottom', len = flat ? W - 2 : H - 2;
-        const reach = Math.sin(Math.min(1, k * 1.6) * PI / 2) * 2.2, low = k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5, [x, z] = spot(side, len / 2, reach - 0.35);
+        const reach = Math.sin(Math.min(1, k * 1.6) * PI / 2) * (WAVE_ROWS + 0.4), low = k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5, [x, z] = spot(side, len / 2, reach - 0.35);
         crest.position.set(x, 0.1, z); crest.rotation.y = flat ? 0 : PI / 2; crest.scale.set(len, 1.5 * low + 0.02, 0.95);
         water.visible = low > 0.02; const [wx, wz] = spot(side, len / 2, reach / 2 - 0.25); water.position.set(wx, 0.16 * low, wz); water.scale.set(flat ? len : reach, 0.3 * low + 0.01, flat ? reach : len);
         for (let m = 0; m < len * 3 && n < 80; m++) { const [fx, fz] = spot(side, m / 3 + 0.17, reach + Math.sin(m * 2 + time * 8) * 0.12); put(froth, n++, fx, 0.15 + 0.5 * low * Math.abs(Math.sin(m * 1.3)), fz, (0.26 + 0.12 * Math.sin(m * 1.7)) * low + 0.01); }
@@ -382,7 +387,7 @@ function lava(group) {
   tiled(crust, 0.35, 0.35);
   const hot = new T.MeshBasicMaterial({ map: crust });
   ground(group, patches('#5b4450', 'rgba(120,90,100,.35)', 'rgba(50,32,42,.35)'));
-  floor(group, checker('#a3a9bb', '#8a90a5', (g) => { for (const [x, y] of [[9, 9], [55, 9], [9, 55], [55, 55]]) { g.fillStyle = 'rgba(40,44,60,.45)'; g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(x - 1, y - 1, 1.4, 0, 7); g.fill(); } g.strokeStyle = 'rgba(40,44,60,.22)'; g.lineWidth = 2; g.strokeRect(1, 1, 62, 62); }));
+  floor(group, checker('#96919c', '#807b88', (g) => { for (const [x, y] of [[9, 9], [55, 9], [9, 55], [55, 55]]) { g.fillStyle = 'rgba(40,44,60,.45)'; g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.arc(x - 1, y - 1, 1.4, 0, 7); g.fill(); } g.strokeStyle = 'rgba(40,44,60,.22)'; g.lineWidth = 2; g.strokeRect(1, 1, 62, 62); }));
   // lava pools with stone rims
   const blob = (r, seed) => { const s = new T.Shape(); for (let k = 0; k <= 40; k++) { const a = k / 40 * 2 * PI, q = r * (1 + 0.13 * Math.sin(a * 3 + seed) + 0.07 * Math.sin(a * 5 + seed * 2)); s[k ? 'lineTo' : 'moveTo'](Math.cos(a) * q * 1.25, Math.sin(a) * q); } const g = new T.ShapeGeometry(s); g.rotateX(-PI / 2); return g; };
   [[-4.4, 3.4, 1.5], [18.8, 8.8, 1.6], [-4, 11, 1.2], [18.4, 1.2, 1.1], [-10, 8, 2.2], [25, 4.5, 2.2]].forEach(([x, z, r], k) => {
@@ -397,30 +402,70 @@ function lava(group) {
   sprinkle(group, new T.DodecahedronGeometry(0.22), 60, ['#4a3540', '#6b5060', '#3c2b36'], 51);
 
   const steel = (base, line) => tex(128, 128, (g) => { g.fillStyle = line; g.fillRect(0, 0, 128, 128); g.fillStyle = base; g.beginPath(); g.roundRect(17, 17, 94, 94, 10); g.fill(); g.fillStyle = 'rgba(255,255,255,.09)'; g.fillRect(17, 17, 94, 30); for (const [x, y] of [[10, 10], [118, 10], [10, 118], [118, 118]]) { g.fillStyle = '#2a2d3a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); } });
-  const planks = tex(128, 128, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = ['#b9743c', '#a96631', '#c17e45', '#a2602c'][k]; g.fillRect(0, k * 32, 128, 32); g.fillStyle = 'rgba(60,25,5,.65)'; g.fillRect(0, k * 32, 128, 3); } for (let n = 0; n < 12; n++) { g.fillStyle = 'rgba(70,30,8,.25)'; g.fillRect(rand(n, 1) * 90, rand(n, 2) * 124, 34, 2); } });
-  const irons = []; for (const x of [-1, 1]) for (const y of [0.1, 0.63]) for (const z of [-1, 1]) irons.push([roundBox(0.26, 0.2, 0.26, 0.035), '#4b5064', x * 0.36, y, z * 0.36], [ball(0.04, 6), '#c9cede', x * 0.36, y === 0.1 ? 0.1 : 0.735, z * 0.36 + (y === 0.1 ? 0.13 : 0)]);
-  // vents
-  const vents = tilesOf('lava', 'vent'), off = specialTiles('lava').offset;
-  const base = instances(group, merge([[roundBox(0.86, 0.08, 0.86, 0.03), '#3d4152', 0, 0.02, 0]]), coloured(), vents.length);
-  const bars = instances(group, merge([-0.24, -0.08, 0.08, 0.24].map(x => [box(0.07, 0.05, 0.66), '#707790', x, 0.085, 0])), coloured(), vents.length);
-  const mouths = vents.map((i, k) => { put(base, k, i % W, 0, (i / W) | 0); put(bars, k, i % W, 0, (i / W) | 0); return plane(group, lying(0.66), new T.MeshBasicMaterial({ color: '#ff5a12' }), i % W, 0.065, (i / W) | 0); });
-  done(base, vents.length); done(bars, vents.length);
-  const danger = instances(group, lying(0.96), new T.MeshBasicMaterial({ color: '#ff4a12', transparent: true, depthWrite: false }), 25, { cast: false, receive: false, order: 1 });
-  const low = new T.Color('#7a2410'), high = new T.Color('#fff0a0');
+  const planks = tex(128, 128, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = ['#eab266', '#dda253', '#f0bd75', '#d5994a'][k]; g.fillRect(0, k * 32, 128, 32); g.fillStyle = 'rgba(105,55,15,.75)'; g.fillRect(0, k * 32, 128, 4); } for (let n = 0; n < 12; n++) { g.fillStyle = 'rgba(70,30,8,.25)'; g.fillRect(rand(n, 1) * 90, rand(n, 2) * 124, 34, 2); } });
+  const straps = [-0.28, 0.28].map(x => [roundBox(0.11, 0.715, 0.91, 0.02), '#6b4a33', x, 0.36, 0]);
+  // Vents: a striped metal frame and scorch marks always show where they are and how far they reach.
+  const vents = tilesOf('lava', 'vent'), off = specialTiles('lava').offset, REACH = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+  const hazard = (a, b) => tex(128, 128, (g) => { g.fillStyle = a; g.fillRect(0, 0, 128, 128); g.strokeStyle = b; g.lineWidth = 22; for (let o = -128; o <= 128; o += 64) { g.beginPath(); g.moveTo(o - 12, 140); g.lineTo(o + 140, -12); g.stroke(); } });
+  const base = instances(group, roundBox(0.96, 0.1, 0.96, 0.03), lam({ map: hazard('#ffcf24', '#2b2d38') }), vents.length);
+  const well = instances(group, roundBox(0.72, 0.11, 0.72, 0.03), lam({ color: '#22242e' }), vents.length);
+  const barG = merge([-0.24, -0.08, 0.08, 0.24].map(x => [box(0.06, 0.05, 0.66), '#8b93ab', x, 0, 0]));
+  const scorch = instances(group, lying(1.1), new T.MeshBasicMaterial({ map: glow, color: '#1c1218', transparent: true, opacity: 0.55, depthWrite: false }), 20, { cast: false, receive: false });
+  const lids = [], mouths = [], signs = []; let sc = 0;
+  vents.forEach((i, k) => {
+    const x = i % W, z = (i / W) | 0;
+    put(base, k, x, 0.03, z); put(well, k, x, 0.035, z);
+    mouths.push(plane(group, lying(0.64), new T.MeshBasicMaterial({ color: '#ff5a12' }), x, 0.094, z));
+    const lid = new T.Mesh(barG, coloured()); lid.position.set(x, 0.115, z); lid.castShadow = true; group.add(lid); lids.push(lid);
+    signs.push(badge(group, '!', '#e5281e', 0.95));
+    for (const [dx, dz] of REACH.slice(1)) put(scorch, sc++, x + dx, 0.008, z + dz);
+  });
+  done(base, vents.length); done(well, vents.length); done(scorch, sc);
+  const danger = instances(group, lying(0.98), new T.MeshBasicMaterial({ map: hazard('#ff2d12', '#ffd21f'), transparent: true, depthWrite: false }), 25, { cast: false, receive: false, order: 1 });
+  const jetG = cyl(0.2, 0.3, 1, 14); jetG.translate(0, 0.5, 0);
+  const jet = new T.Mesh(jetG, hot), jet2 = new T.Mesh(jetG, new T.MeshBasicMaterial({ color: '#fff3b0' })), burst = plane(group, lying(5), new T.MeshBasicMaterial({ map: glow, color: '#ff7a1a', transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending }), 0, 0.3, 0);
+  burst.receiveShadow = false; burst.renderOrder = 4; group.add(jet, jet2);
+  const blobs = instances(group, ball(0.5, 9), new T.MeshBasicMaterial({ color: '#fff' }), 130, { cast: false, receive: false }); blobs.setColorAt(0, color('#fff'));
+  const low = new T.Color('#7a2410'), high = new T.Color('#fff0a0'), started = vents.map(() => -9);
   return {
-    sky: '#5b4450', light: ['#fff0ea', '#a87468', 1.75, '#ffe2bd', 2.25], bits: ['#a96631', '#6b3d1a', '#4b5064'],
+    sky: '#5b4450', light: ['#fff0ea', '#a87468', 1.75, '#ffe2bd', 2.25], bits: ['#eab266', '#c98c43', '#6b4a33'],
     wall: [{ m: instances(group, roundBox(0.99, 0.84, 0.99, 0.06), lam({ map: steel('#4a5068', '#31364a') }), 60), y: 0.42 }, { m: instances(group, roundBox(1.01, 0.09, 1.01, 0.03), new T.MeshBasicMaterial({ color: '#ff8a24' }), 60, { cast: false, receive: false }), y: 0.5 }],
-    stone: [{ m: instances(group, roundBox(0.93, 0.74, 0.93, 0.07), lam({ map: steel('#555c77', '#ff9433') }), 60), y: 0.37 }, { m: instances(group, merge([[cyl(0.2, 0.22, 0.08, 6), '#8f97b3', 0, 0.76, 0]]), coloured(), 60), y: 0 }],
-    crate: [{ m: instances(group, roundBox(0.88, 0.68, 0.88, 0.03), lam({ map: planks }), CELLS), y: 0.36 }, { m: instances(group, merge(irons), coloured(), CELLS), y: 0 }],
+    stone: [{ m: instances(group, roundBox(0.93, 0.74, 0.93, 0.07), lam({ map: steel('#2f6fd6', '#cfe0fb') }), 60), y: 0.37 }, { m: instances(group, merge([[cyl(0.2, 0.22, 0.08, 6), '#e6eefc', 0, 0.76, 0]]), coloured(), 60), y: 0 }],
+    crate: [{ m: instances(group, roundBox(0.88, 0.68, 0.88, 0.03), lam({ map: planks }), CELLS), y: 0.36 }, { m: instances(group, merge(straps), coloured(), CELLS), y: 0 }],
     update({ snap, time }) {
       crust.offset.set(time * 0.012 % 1, time * 0.02 % 1);
-      let n = 0;
+      let n = 0, b = 0, live = -1;
+      const open = (x, z) => snap.grid[z * W + x] === '0';
+      const drop = (x, y, z, s, hex) => { if (b < 130 && s > 0.01) { put(blobs, b, x, y, z, s); blobs.setColorAt(b++, color(hex)); } };
       vents.forEach((i, k) => {
-        const ph = (snap.tick + off[i]) % VENT_CYCLE, w = (ph - (VENT_CYCLE - VENT_WARN)) / VENT_WARN; // 0 → 1 while it heats up
-        mouths[k].material.color.lerpColors(low, high, w > 0 ? 0.35 + 0.3 * w + 0.3 * Math.sin(time * (14 + w * 20)) : 0.12 + 0.08 * Math.sin(time * 2 + k));
-        if (w > 0) for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i % W + dx, z = ((i / W) | 0) + dz; if (snap.grid[z * W + x] === '1') continue; put(danger, n++, x, 0.016, z); }
+        const x = i % W, z = (i / W) | 0, ph = (snap.tick + off[i]) % VENT_CYCLE, clear = open(x, z);
+        const w = clear ? (ph - (VENT_CYCLE - VENT_WARN)) / VENT_WARN : 0; // 0 → 1 while it builds up
+        mouths[k].material.color.lerpColors(low, high, w > 0 ? 0.4 + 0.35 * w + 0.25 * Math.sin(time * (12 + w * 26)) : 0.15 + 0.08 * Math.sin(time * 2 + k));
+        const rattle = w > 0 ? w * 0.05 : 0; // the lid shakes harder and harder
+        lids[k].position.set(x + Math.sin(time * 71) * rattle, 0.115 + Math.abs(Math.sin(time * 43)) * rattle * 2.2, z + Math.cos(time * 63) * rattle); lids[k].visible = clear;
+        signs[k].visible = w > 0;
+        if (w > 0) {
+          signs[k].position.set(x, 1.15 + Math.abs(Math.sin(time * (5 + w * 6))) * 0.25, z);
+          for (const [dx, dz] of REACH) if (open(x + dx, z + dz)) put(danger, n++, x + dx, dx || dz ? 0.018 : 0.088, z + dz);
+          for (let q = 0; q < 7; q++) { const f = (time * (1.2 + w) + rand(q, k)) % 1, a = rand(q, k + 7) * 6.28; drop(x + Math.cos(a) * 0.22 * (1 + f * 0.5), 0.1 + f * (0.35 + w * 0.6), z + Math.sin(a) * 0.22, (0.07 + 0.1 * w) * (1 - f), q % 2 ? '#ffb52e' : '#ff6a1a'); }
+        }
+        if (ph < 12 && clear && time - started[k] > 2) started[k] = time;
+        const t = time - started[k];
+        if (t < 0 || t > 1.1) return;
+        live = k; // erupting: a jet shoots up and lava rains on every square it burns
+        const up = Math.min(1, t / 0.09) * (t < 0.45 ? 1 : Math.max(0, 1 - (t - 0.45) / 0.22)), wide = 1 + 0.12 * Math.sin(time * 50);
+        jet.position.set(x, 0.06, z); jet.scale.set(wide * 1.25, 0.01 + up * 2.3, wide * 1.25); jet2.position.set(x, 0.07, z + 0.06); jet2.scale.set(wide * 0.75, 0.01 + up * 2.36, wide * 0.75);
+        jet.visible = jet2.visible = up > 0.02; burst.position.set(x, 0.3, z); burst.material.opacity = 0.75 * Math.max(0, 1 - t / 0.75);
+        const ways = REACH.filter(([dx, dz]) => open(x + dx, z + dz));
+        for (let q = 0; q < 90; q++) {
+          const f = t - rand(q, 1) * 0.3; if (f < 0) continue;
+          const [dx, dz] = ways[q % ways.length], vy = 5.5 + rand(q, 2) * 3.5, land = vy / 9, g = Math.min(f, land), y = 0.2 + vy * g - 9 * g * g;
+          const tx = dx + (rand(q, 3) - 0.5) * 0.8, tz = dz + (rand(q, 4) - 0.5) * 0.8, m = g / land, s = (0.13 + rand(q, 5) * 0.2) * (f > land ? Math.max(0, 1 - (f - land) / 0.15) : 1);
+          drop(x + tx * m, Math.max(0.08, y), z + tz * m, s, m < 0.3 ? '#fff3b0' : m < 0.6 ? '#ffc02e' : m < 0.85 ? '#ff7a1a' : '#e23a10');
+        }
       });
-      done(danger, n); danger.material.opacity = 0.4 + 0.25 * Math.sin(time * 18);
+      if (live < 0) { jet.visible = jet2.visible = false; burst.material.opacity = 0; }
+      done(danger, n); danger.material.opacity = 0.72 + 0.28 * Math.sin(time * 14); done(blobs, b);
       stacks.forEach(([x, z, s], k) => { for (let q = 0; q < 4; q++) { const f = (time * 0.22 + q / 4 + k * 0.13) % 1; put(smoke, k * 4 + q, x - 0.4 * s + f * 0.5, 2.2 * s + f * 1.6, z, (0.16 + f * 0.36) * (1 - f * f * 0.6)); } });
       done(smoke, stacks.length * 4);
     },

@@ -55,11 +55,13 @@ A 4-player online party game for the user's family (user, wife, family) to play 
 
 ## Arenas (6; same core grid rules, each with its own look AND its own mechanic — user decision)
 1. **Sunny Park** — grass, hedges, wooden crates. *Mechanic: tall bushes* — a few grass patches where a player walking inside is hidden from the others (bombs still hit them).
-2. **Beach** — sand, rocks, sandcastle bricks. *Mechanic: waves* — every ~20 s a warning shows on one side, then a wave sweeps that edge row/column and pushes players and bombs 1 tile inward.
+2. **Beach** — sand, rocks, sandcastle bricks. *Mechanic: waves* — every ~20 s a warning shows on one side, then a wave floods the 2 outer lines on that side and knocks out everyone standing there (a shield saves you).
 3. **Candy Land** — candy floor, chocolate bricks. *Mechanic: jelly pads* — stepping on one bounces you 2 tiles in your walking direction, over a bomb or brick.
 4. **Snow Village** — snow, ice pillars, gift-box bricks. *Mechanic: ice patches* — on ice you keep sliding until you hit something or reach snow.
 5. **Toy Room** — carpet, toy-block bricks. *Mechanic: toy train tracks* — conveyor lanes that slowly carry players and bombs along them.
 6. **Lava Factory** — metal floor, crates. *Mechanic: lava vents* — a few vents glow for 1.5 s as a warning, then shoot a short flame that kills like a blast.
+**Size rule:** all characters are the same size on the board: they fill the same amount of space and are at most a little more than one square.
+
 Mechanic tiles are placed in fixed spots per arena so they're learnable; bricks and power-ups stay random.
 
 ## Screens

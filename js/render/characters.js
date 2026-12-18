@@ -569,7 +569,9 @@ export function drawCharacter(ctx, charIdx, outfitIdx, x, y, size, dir = 'down',
 // Drop PNGs at assets/characters/<id>/<1-8>.png (e.g. assets/characters/rosa/3.png).
 // Each picture replaces the drawn version of that outfit. White or plain backgrounds are removed.
 const pictures = new Map(); // key "ci|oi" -> { c, w, h } trimmed canvas
-const PIC_HEIGHT = 1.5;     // character height in tiles
+// RULE: every character is the same size. Each picture is scaled so it fills the same amount of space (not just the same
+// height, which made wide ones look bigger), and no character is ever taller than PIC_MAX. All views share one scale.
+const PIC_FILL = 0.875, PIC_MAX = 1.58; // in tiles, before PLAYER_SIZE (draw.js) sets the size on the board
 
 export function pictureOutfits(ci) {
   const list = [];
@@ -629,10 +631,11 @@ function preparePicture(img) {
     if (d[at(x, y) + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
   if (x1 < 0) return null;
+  let solid = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) solid++;
   const out = document.createElement('canvas');
   out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
   out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
-  const pic = { c: out, w: out.width, h: out.height };
+  const pic = { c: out, w: out.width, h: out.height, fill: Math.sqrt(solid) / out.height }; // fill: how bulky it is for its height
   Object.assign(pic, findLegs(out));
   pic.face = findFace(out);
   pic.white = silhouette(out, '#ffffff');
@@ -705,7 +708,8 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
   const hasView = view && pictures.has((ci % CHARACTERS.length) + '|' + (oi % 8) + view);
   const side = dir === 'left' || dir === 'right';
   const face = dir === 'left' ? -1 : 1;
-  const h = size * PIC_HEIGHT, sc = h / pic.h, w = pic.w * sc;
+  const front = pictureFor(ci, oi);
+  const h = size * Math.min(PIC_MAX, PIC_FILL / front.fill), sc = h / pic.h, w = pic.w * sc;
   const mon = CHARACTERS[ci % CHARACTERS.length].monster;
 
   // ---- pose ----

@@ -1,5 +1,6 @@
 // Draws a snapshot of the match onto a canvas. Works the same for host and guests.
-import { W, H, FLOOR, WALL, BRICK, BLOCK, FUSE, DIRS, VENT_CYCLE, VENT_WARN } from '../game/constants.js';
+import { W, H, FLOOR, WALL, BRICK, BLOCK, FUSE, DIRS, VENT_CYCLE, VENT_WARN, WAVE_ROWS } from '../game/constants.js';
+import { inWave } from '../game/sim.js';
 import { getArena } from '../game/arenas.js';
 import { drawCharacter, drawPortrait, SLOT_COLORS, CHARACTERS, shade } from './characters.js';
 import { art, drawObj } from './art.js';
@@ -253,8 +254,8 @@ function waveLine(side) {
 // Rect of the danger row (and the outside edge the water comes from), in screen pixels.
 function waveRects(side, ox, oy, t) {
   const L = waveLine(side);
-  if (L.dy) return { row: [ox + t, oy + L.n * t, t * (W - 2), t], edge: [ox, oy + (side === 'top' ? 0 : (H - 1) * t), t * W, t] };
-  return { row: [ox + L.n * t, oy + t, t, t * (H - 2)], edge: [ox + (side === 'left' ? 0 : (W - 1) * t), oy, t, t * H] };
+  if (L.dy) return { row: [ox + t, oy + (side === 'top' ? 1 : H - 1 - WAVE_ROWS) * t, t * (W - 2), t * WAVE_ROWS], edge: [ox, oy + (side === 'top' ? 0 : (H - 1) * t), t * W, t] };
+  return { row: [ox + (side === 'left' ? 1 : W - 1 - WAVE_ROWS) * t, oy + t, t * WAVE_ROWS, t * (H - 2)], edge: [ox + (side === 'left' ? 0 : (W - 1) * t), oy, t, t * H] };
 }
 
 function drawWaveWarning(ctx, side, left, ox, oy, t, time) {
@@ -295,14 +296,14 @@ function drawWaveWarning(ctx, side, left, ox, oy, t, time) {
   const [ax, ay] = L.dir, n = L.dy ? W - 2 : H - 2;
   ctx.fillStyle = `rgba(255,255,255,${0.55 + 0.45 * pulse})`;
   for (let m = 1; m <= n; m += 2) {
-    const cx = L.dy ? R.row[0] + (m - 0.5) * t : R.row[0] + t / 2, cy = L.dy ? R.row[1] + t / 2 : R.row[1] + (m - 0.5) * t;
+    const cx = L.dy ? R.row[0] + (m - 0.5) * t : R.row[0] + R.row[2] / 2, cy = L.dy ? R.row[1] + R.row[3] / 2 : R.row[1] + (m - 0.5) * t;
     const sh = Math.sin(time * 10) * t * 0.08;
     ctx.save(); ctx.translate(cx + ax * sh, cy + ay * sh); ctx.rotate(Math.atan2(ay, ax));
     ctx.beginPath(); ctx.moveTo(t * 0.28, 0); ctx.lineTo(-t * 0.12, -t * 0.22); ctx.lineTo(-t * 0.12, t * 0.22); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
   // countdown in the middle of the row
-  const secs = Math.ceil(left * 3);
+  const secs = Math.ceil(left * 4);
   const mx = R.row[0] + R.row[2] / 2, my = R.row[1] + R.row[3] / 2;
   circle(ctx, mx, my, t * 0.42); ctx.fillStyle = '#1b5fd1'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(t * 0.5)}px "Baloo 2", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -445,12 +446,11 @@ export function drawWorld(ctx, cw, chh, view) {
   // beach wave: drawn on top so it is never hidden behind castles or the wall
   if (snap.wave) { ctx.save(); ctx.globalAlpha = 0.7; drawWaveWarning(ctx, snap.wave[0], snap.wave[1], ox, oy, t, time); ctx.restore(); }
   for (const fx of view.effects.waves) drawWaveHit(ctx, fx.side, fx.t / 0.8, ox, oy, t, time);
-  if (snap.wave) { // a red "!" over anyone the wave is about to push
-    const line = waveLine(snap.wave[0]);
+  if (snap.wave) { // a red "!" over anyone the wave is about to hit
     for (const p of snap.players) {
       if (!p.alive) continue;
       const cx = Math.round(p.x), cy = Math.round(p.y);
-      if (!(line.dy ? cy === line.n : cx === line.n)) continue;
+      if (!inWave(snap.wave[0], cx, cy)) continue;
       const x = ox + p.x * t + t / 2, y = oy + p.y * t - t * 0.75 + Math.sin(time * 12) * t * 0.05;
       circle(ctx, x, y, t * 0.24); ctx.fillStyle = '#e8321e'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(t * 0.36)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -517,8 +517,8 @@ const DIR_V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 function drawGun(ctx, p, cx, footY, t) {
   const v = DIR_V[p.dir] || [0, 1];
   const recoil = p.act && p.act[0] === 'shot' ? Math.pow(p.act[1] / 14, 2) : 0;
-  const gx = cx + v[0] * t * (0.42 - recoil * 0.15) + (v[0] ? 0 : t * 0.28);
-  const gy = footY - t * 0.55 + v[1] * t * 0.05;
+  const gx = cx + v[0] * t * (0.36 - recoil * 0.15) + (v[0] ? 0 : t * 0.28);
+  const gy = footY - t * 0.46 + v[1] * t * 0.05;
   const pic = art('shared/blaster');
   ctx.save(); ctx.translate(gx, gy);
   if (v[0] < 0) ctx.scale(-1, 1);
@@ -546,6 +546,9 @@ function animOf(p, time) {
   return a;
 }
 
+// RULE: on the board every character is the same size, at most a little more than one square.
+const PLAYER_SIZE = 0.82;
+
 /** Just the character (gun, shield, arrow) with the feet at (cx, footY); the 3D board adds its own shadow and ring. */
 export function paintPlayer(ctx, p, cx, footY, t, time, isMe) {
   drawPlayer(ctx, p.jump ? { ...p, jump: 0 } : p, cx - p.x * t - t / 2, footY - p.y * t - t * 0.88, t, time, isMe, false);
@@ -563,10 +566,10 @@ function drawPlayer(ctx, p, ox, oy, t, time, isMe, ground = true) {
   }
   if (!p.alive) {
     const k = Math.min(1, p.deadT / 70);
-    drawCharacter(ctx, p.char, p.outfit, cx, footY, t, p.dir, time, { dead: k });
+    drawCharacter(ctx, p.char, p.outfit, cx, footY, t * PLAYER_SIZE, p.dir, time, { dead: k });
     if (k > 0.25 && k < 0.95) { // dizzy stars where the head landed
       const side = p.dir === 'left' ? 1 : p.dir === 'right' ? -1 : 0;
-      const hx = cx + side * t * 0.9, hy = footY - (side ? t * 0.35 : t * 1.0);
+      const hx = cx + side * t * 0.75, hy = footY - (side ? t * 0.3 : t * 0.85);
       ctx.save(); ctx.globalAlpha = k > 0.75 ? (0.95 - k) / 0.2 : 1;
       for (let n = 0; n < 3; n++) {
         const a = time * 6 + n * 2.1;
@@ -589,17 +592,17 @@ function drawPlayer(ctx, p, ox, oy, t, time, isMe, ground = true) {
   const an = animOf(p, time);
   const holdGun = p.shots > 0 || (p.act && p.act[0] === 'shot');
   if (holdGun && p.dir === 'up') drawGun(ctx, p, cx, footY - jumpH, t);
-  drawCharacter(ctx, p.char, p.outfit, cx, footY - jumpH, t, p.dir, time, { moving: p.moving, speed: p.speed, act: p.act, walkDist: an.dist, moveK: an.move, turn: an.turnT });
+  drawCharacter(ctx, p.char, p.outfit, cx, footY - jumpH, t * PLAYER_SIZE, p.dir, time, { moving: p.moving, speed: p.speed, act: p.act, walkDist: an.dist / PLAYER_SIZE, moveK: an.move, turn: an.turnT });
   if (holdGun && p.dir !== 'up') drawGun(ctx, p, cx, footY - jumpH, t);
   if (p.shield) {
-    const r = t * 0.62;
-    circle(ctx, cx, footY - jumpH - t * 0.6, r);
+    const r = t * 0.58;
+    circle(ctx, cx, footY - jumpH - t * 0.54, r);
     const g = ctx.createRadialGradient(cx - r * 0.3, footY - jumpH - t * 0.8, r * 0.1, cx, footY - jumpH - t * 0.6, r);
     g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(0.8, 'rgba(91,224,255,.18)'); g.addColorStop(1, 'rgba(91,224,255,.55)');
     ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(160,240,255,.9)'; ctx.lineWidth = 2; ctx.stroke();
   }
   if (isMe) { // little arrow above your own head
-    const y = footY - jumpH - t * 1.55 + Math.sin(time * 6) * 3;
+    const y = footY - jumpH - t * 1.4 + Math.sin(time * 6) * 3;
     ctx.fillStyle = SLOT_COLORS[p.slot]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(cx - t * 0.13, y); ctx.lineTo(cx + t * 0.13, y); ctx.lineTo(cx, y + t * 0.15); ctx.closePath(); ctx.fill(); ctx.stroke();
   }

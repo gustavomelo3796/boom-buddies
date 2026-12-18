@@ -231,15 +231,34 @@ test('toy: conveyor carries an idle player and a bomb', () => {
   assert.ok(s.bombs[0].x > 4);
 });
 
-test('beach: wave pushes players on the edge row 1 tile inward', () => {
+test('beach: a wave knocks out everyone on the 2 edge lines, nobody further in', () => {
+  for (const [side, spots] of Object.entries({ top: [[1, 1], [3, 2], [5, 3]], bottom: [[1, 11], [3, 10], [5, 9]], left: [[1, 1], [2, 3], [3, 5]], right: [[13, 1], [12, 3], [11, 5]] })) {
+    const s = emptyRound(4, 'beach');
+    s.wave = { next: 1, warn: 1, side };
+    spots.forEach(([x, y], k) => { s.players[k].x = x; s.players[k].y = y; });
+    s.players[3].x = 7; s.players[3].y = 7;
+    step(s);
+    assert.deepEqual(s.players.map(p => p.alive), [false, false, true, true], side);
+  }
+});
+
+test('beach: a shield saves you from the wave once', () => {
   const s = emptyRound(4, 'beach');
-  s.wave = { next: 1, warn: 0, side: null };
-  s.rs = 0; // deterministic enough: force side after warning starts
+  s.wave = { next: 1, warn: 1, side: 'top' };
+  s.players[0].x = 5; s.players[0].y = 1; s.players[0].shield = true;
   step(s);
-  s.wave.side = 'top';
-  s.players[0].x = 1; s.players[0].y = 1;
-  run(s, C.WAVE_WARN);
-  assert.equal(s.players[0].y, 2);
+  assert.equal(s.players[0].alive, true); assert.equal(s.players[0].shield, false);
+});
+
+test('toy: you can step off the tracks up and down from anywhere', () => {
+  for (const dy of [-1, 1]) for (let x = 3; x <= 11; x += 0.1) {
+    const s = createRound({ arenaId: 'toy', seed: 5, players: [{ slot: 0, name: 'A', char: 0, outfit: 0 }, { slot: 1, name: 'B', char: 1, outfit: 0 }] });
+    s.grid = s.grid.map(g => g === C.BRICK ? C.FLOOR : g); s.items.fill(null); s.bombs = [];
+    const p = s.players[0]; p.x = x; p.y = 3;
+    let t = 0;
+    while ((p.y - 3) * dy < 0.99 && t < 200) { step(s, { 0: { dx: 0, dy, act: false } }); t++; }
+    assert.ok(t <= 62, `from x=${x.toFixed(1)} it took ${t} ticks`);
+  }
 });
 
 test('lava: vent fires a cross flame that kills', () => {

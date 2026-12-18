@@ -16,7 +16,7 @@ export const ARENAS = [
     special: () => cells([[3, 5], [3, 6], [3, 7], [11, 5], [11, 6], [11, 7], [6, 3], [7, 3], [8, 3], [6, 9], [7, 9], [8, 9]], 'bush'),
   },
   {
-    id: 'beach', name: 'Beach', mechanic: 'Waves push you inward', density: 0.68,
+    id: 'beach', name: 'Beach', mechanic: 'Waves flood 2 whole lines: get out!', density: 0.68,
     palette: { floorA: '#f4dea0', floorB: '#ead28d', wall: '#9b9b9b', wallTop: '#bdbdbd', brick: '#e8b85c', brickLine: '#b5853a', border: '#3fa7d6', bg: '#7fd3f5' },
     special: () => [],
   },
@@ -39,7 +39,7 @@ export const ARENAS = [
     special: () => [...row(3, 3, 11, 'conveyor', { dir: 'right' }), ...row(9, 11, 3, 'conveyor', { dir: 'left' })],
   },
   {
-    id: 'lava', name: 'Lava Factory', mechanic: 'Lava vents shoot fire', density: 0.66,
+    id: 'lava', name: 'Lava Factory', mechanic: 'Vents erupt: watch for the !', density: 0.66,
     palette: { floorA: '#5b5f66', floorB: '#51555b', wall: '#2f3237', wallTop: '#45494f', brick: '#a0703c', brickLine: '#6b4520', border: '#e2561f', bg: '#2a1712' },
     special: () => [[3, 3], [11, 3], [7, 6], [3, 9], [11, 9]].map(([x, y], i) => ({ x, y, kind: 'vent', offset: i * 72 })),
   },

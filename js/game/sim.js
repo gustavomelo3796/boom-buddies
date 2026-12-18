@@ -52,13 +52,21 @@ function passableFor(s, p, tx, ty) {
   return true;
 }
 
+const CORNER = 0.15; // how far towards an opening you must lean to be guided into it
+
 // Move along one axis. Returns true if the player moved.
 function tryAxis(s, p, dx, dy, speed) {
   const cx = Math.round(p.x), cy = Math.round(p.y);
   if (dx !== 0) {
     const off = p.y - cy;
     if (Math.abs(off) > 1e-6) {
-      if (!passableFor(s, p, cx + dx, cy)) return false;
+      if (!passableFor(s, p, cx + dx, cy)) {
+        // The way is blocked here but open one square along, where we are already leaning: guide the player round the corner.
+        const n = Math.sign(off);
+        if (Math.abs(off) < CORNER || !passableFor(s, p, cx, cy + n) || !passableFor(s, p, cx + dx, cy + n)) return false;
+        p.y += n * Math.min(1 - Math.abs(off), speed);
+        return true;
+      }
       p.y -= Math.sign(off) * Math.min(Math.abs(off), speed);
       return true;
     }
@@ -73,7 +81,12 @@ function tryAxis(s, p, dx, dy, speed) {
   } else {
     const off = p.x - cx;
     if (Math.abs(off) > 1e-6) {
-      if (!passableFor(s, p, cx, cy + dy)) return false;
+      if (!passableFor(s, p, cx, cy + dy)) {
+        const n = Math.sign(off);
+        if (Math.abs(off) < CORNER || !passableFor(s, p, cx + n, cy) || !passableFor(s, p, cx + n, cy + dy)) return false;
+        p.x += n * Math.min(1 - Math.abs(off), speed);
+        return true;
+      }
       p.x -= Math.sign(off) * Math.min(Math.abs(off), speed);
       return true;
     }
@@ -122,7 +135,10 @@ function movePlayer(s, p, inDx, inDy) {
   const cur = idx(Math.round(p.x), Math.round(p.y));
   if (s.tileKind[cur] === 'conveyor') {
     const [cdx, cdy] = C.DIRS[s.tileDir[cur]];
-    tryAxis(s, p, cdx, cdy, C.CONVEYOR_SPEED);
+    // Never fight someone who is stepping across or off the belt; it only carries you along its middle.
+    const crossing = p.moving && (cdx ? p.dy : p.dx) !== 0;
+    const middle = Math.abs(cdx ? p.y - Math.round(p.y) : p.x - Math.round(p.x)) < 1e-6;
+    if (!crossing && middle) tryAxis(s, p, cdx, cdy, C.CONVEYOR_SPEED);
   }
 }
 
@@ -286,21 +302,17 @@ function dropBlock(s) {
   s.events.push({ k: 'thud' });
 }
 
+/** Is this square one of the lines a wave from that side floods? */
+export function inWave(side, x, y) {
+  const d = { top: y, bottom: H - 1 - y, left: x, right: W - 1 - x }[side];
+  return d >= 1 && d <= C.WAVE_ROWS;
+}
+
 function updateWave(s) {
   const w = s.wave;
   if (w.warn > 0) {
     if (--w.warn === 0) {
-      const [dx, dy, line] = { top: [0, 1, 1], bottom: [0, -1, H - 2], left: [1, 0, 1], right: [-1, 0, W - 2] }[w.side];
-      const onLine = (x, y) => (dy ? y === line : x === line);
-      for (const p of s.players) {
-        if (!p.alive || p.jump) continue;
-        const cx = Math.round(p.x), cy = Math.round(p.y);
-        if (onLine(cx, cy) && passableFor(s, p, cx + dx, cy + dy) && !bombAt(s, cx + dx, cy + dy)) { p.x = cx + dx; p.y = cy + dy; p.slide = null; }
-      }
-      for (const b of s.bombs) {
-        const cx = Math.round(b.x), cy = Math.round(b.y);
-        if (onLine(cx, cy) && bombFree(s, b, cx + dx, cy + dy)) { b.x = cx + dx; b.y = cy + dy; b.vx = b.vy = 0; }
-      }
+      for (const p of s.players) if (inWave(w.side, Math.round(p.x), Math.round(p.y))) hit(s, p); // a shield saves you, like with fire
       s.events.push({ k: 'wave', side: w.side });
       w.next = C.WAVE_EVERY;
     }
