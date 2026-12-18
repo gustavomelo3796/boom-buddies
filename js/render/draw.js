@@ -42,7 +42,7 @@ function drawFloor(ctx, pal, x, y, t, i) {
 }
 
 function drawPillar(ctx, pal, x, y, t, border, arenaId) {
-  const pic = art(`${arenaId}/${border ? 'wall' : 'pillar'}`);
+  const pic = art(`${arenaId}/${border ? 'wall' : 'pillar'}`) || (border && art(`${arenaId}/pillar`));
   if (pic) { drawObj(ctx, pic, x, y, t, border ? 1.02 : 0.96, 0, !border); return; }
   const top = border ? shade(pal.border, 25) : pal.wallTop, side = border ? pal.border : pal.wall;
   ctx.fillStyle = side; ctx.fillRect(x, y, t, t);
@@ -256,6 +256,9 @@ function drawFlame(ctx, x, y, t, time, i, flameSet) {
   }
 }
 
+// Darken bright floors a little so blocks stand out.
+const FLOOR_TINT = { beach: 'rgba(150,95,40,.28)', snow: 'rgba(60,100,160,.16)', candy: 'rgba(160,60,110,.12)' };
+
 // ---------- the whole scene ----------
 /**
  * view: { snap, meSlot, time, effects } ; returns nothing.
@@ -284,6 +287,7 @@ export function drawWorld(ctx, cw, chh, view) {
   // floors
   const floorPic = art(`${snap.arenaId}/floor`);
   if (floorPic) ctx.drawImage(floorPic.c, ox, oy, t * W, t * H);
+  if (floorPic && FLOOR_TINT[snap.arenaId]) { ctx.fillStyle = FLOOR_TINT[snap.arenaId]; ctx.fillRect(ox, oy, t * W, t * H); }
   for (let i = 0; i < W * H; i++) {
     const x = ox + (i % W) * t, y = oy + Math.floor(i / W) * t;
     if (grid[i] === '1' && !isBorder(i)) { /* pillar drawn later */ }

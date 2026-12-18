@@ -15,6 +15,9 @@ const LIST = {
   lava: ['floor', 'bg', 'pillar', 'wall', 'brick', 'vent'],
 };
 const FLAT = new Set(['floor', 'bg', 'ice']);
+// Solid blocks that look too much like the breakable ones get darkened.
+const DARKEN = { 'lava/pillar': 0.45 };
+const OUTLINE = new Set(['pillar', 'wall', 'brick', 'block', 'bomb', 'bush']);
 
 // Crop away fully transparent edges so pictures line up with the tiles.
 function trim(img) {
@@ -31,6 +34,18 @@ function trim(img) {
   const o = document.createElement('canvas'); o.width = w; o.height = h;
   o.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h);
   return { c: o, w, h };
+}
+
+// Add a soft dark cartoon outline around a cut-out picture so it stands out from the floor.
+function outlined(pic) {
+  const k = Math.max(2, Math.round(pic.w * 0.018));
+  const o = document.createElement('canvas'); o.width = pic.w + k * 2; o.height = pic.h + k * 2;
+  const g = o.getContext('2d');
+  const dark = tinted(pic, '#2a1a10', 1);
+  g.globalAlpha = 0.7;
+  for (let a = 0; a < 16; a++) g.drawImage(dark.c, k + Math.cos(a / 8 * Math.PI) * k, k + Math.sin(a / 8 * Math.PI) * k);
+  g.globalAlpha = 1; g.drawImage(pic.c, k, k);
+  return { c: o, w: o.width, h: o.height };
 }
 
 // A red-tinted copy (used for the bomb's last-second flash).
@@ -50,8 +65,10 @@ async function loadAll() {
     const img = new Image();
     img.onload = () => {
       const key = `${group}/${name}`;
-      const pic = FLAT.has(name) ? { c: img, w: img.width, h: img.height } : trim(img);
+      let pic = FLAT.has(name) ? { c: img, w: img.width, h: img.height } : trim(img);
       if (!pic) return;
+      if (DARKEN[`${group}/${name}`]) pic = tinted(pic, '#120808', DARKEN[`${group}/${name}`]);
+      if (OUTLINE.has(name)) pic = outlined(pic);
       arts.set(key, pic);
       if (key === 'shared/bomb') arts.set('shared/bomb-red', tinted(pic, '#ff3b2f', 0.55));
     };
@@ -64,6 +81,6 @@ loadAll();
 export function drawObj(ctx, pic, x, y, t, scale = 1, lift = 0, shadow = true) {
   let w = t * scale, h = w * pic.h / pic.w;
   if (h > t * 1.12 * scale) { h = t * 1.12 * scale; w = h * pic.w / pic.h; } // keep tall pictures from covering the row above
-  if (shadow) { ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x + t * 0.1, y + t * 0.55, t * 0.98, t * 0.55); }
+  if (shadow) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x + t * 0.55, y + t * 0.9, t * 0.5, t * 0.2, 0, 0, Math.PI * 2); ctx.fill(); }
   ctx.drawImage(pic.c, x + (t - w) / 2, y + t - h + t * 0.04 - lift, w, h);
 }
