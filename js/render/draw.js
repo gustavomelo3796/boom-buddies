@@ -609,6 +609,7 @@ function drawPlayer(ctx, p, ox, oy, t, time, isMe, ground = true) {
 }
 
 // ---------- HUD ----------
+const calmPhase = snap => snap.phase === 'play' || snap.phase === 'over';
 export function drawHud(ctx, cw, top, snap, stars, roundsToWin, time) {
   ctx.fillStyle = 'rgba(20,24,48,.88)'; ctx.fillRect(0, 0, cw, top);
   const n = snap.players.length;
@@ -619,11 +620,11 @@ export function drawHud(ctx, cw, top, snap, stars, roundsToWin, time) {
   const txt = snap.phase === 'closing' ? '!!' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   const tx = cw / 2;
   rr(ctx, tx - timerW / 2, 4, timerW, top - 8, 10);
-  ctx.fillStyle = snap.phase === 'play' ? '#2c3570' : '#b8262b'; ctx.fill();
+  ctx.fillStyle = calmPhase(snap) ? '#2c3570' : '#b8262b'; ctx.fill();
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `bold ${Math.floor(top * 0.42)}px "Baloo 2", system-ui, sans-serif`;
-  ctx.fillText(txt, tx, top * (snap.phase === 'play' ? 0.52 : 0.6));
-  if (snap.phase !== 'play') { ctx.font = `bold ${Math.floor(top * 0.2)}px system-ui, sans-serif`; ctx.fillText(snap.phase === 'overtime' ? 'OVERTIME' : 'WALLS CLOSING', tx, top * 0.22); }
+  ctx.fillText(txt, tx, top * (calmPhase(snap) ? 0.52 : 0.6));
+  if (!calmPhase(snap)) { ctx.font = `bold ${Math.floor(top * 0.2)}px system-ui, sans-serif`; ctx.fillText(snap.phase === 'overtime' ? 'OVERTIME' : 'WALLS CLOSING', tx, top * 0.22); }
   // player chips: slots 0,1 left of the timer, 2,3 right
   for (let k = 0; k < 4; k++) {
     const p = snap.players.find(q => q.slot === k);
@@ -663,7 +664,7 @@ export function drawHudSide(ctx, cw, ch, a, safe, snap, stars, roundsToWin, time
   const txt = snap.phase === 'closing' ? '!!' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   const pw = t * 3.4, ph = t * 0.9, px = ox + (W * t - pw) / 2, py = oy + t * 0.05;
   rr(ctx, px, py, pw, ph, ph / 2);
-  ctx.fillStyle = snap.phase === 'play' ? 'rgba(30,40,90,.92)' : 'rgba(190,35,40,.95)'; ctx.fill();
+  ctx.fillStyle = calmPhase(snap) ? 'rgba(30,40,90,.92)' : 'rgba(190,35,40,.95)'; ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const label = snap.phase === 'overtime' ? 'OVERTIME ' : snap.phase === 'closing' ? 'CLOSING ' : '';

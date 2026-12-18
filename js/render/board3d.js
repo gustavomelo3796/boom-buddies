@@ -187,7 +187,12 @@ function follow(snap, dt, playing, time) {
     zoom = Math.max(1, Math.min(1.2, W / (x1 - x0 + 7), H / (y1 - y0 + 7)));
     fx += lim((x0 + x1) / 2 - 7, W / 2 * (1 - 1 / zoom)); fz += lim((y0 + y1) / 2 - 6, H / 2 * (1 - 1 / zoom));
   }
-  const e = 1 - Math.exp(-dt * 1.5);
+  const champ = snap.phase === 'over' && snap.winner >= 0 && snap.players.find(p => p.slot === snap.winner && p.alive);
+  if (champ) { // go in on the winner while they celebrate
+    zoom = 2.3; fx = champ.x + (B.side ? 3.2 : 0); fz = champ.y - 0.95 + B.down;
+    if (time > (B.party || 0)) { B.party = time + 0.35; B.fx.confetti(champ.x, champ.y, time); }
+  }
+  const e = 1 - Math.exp(-dt * (champ ? 3 : 1.5));
   B.focus.lerp(B.v.set(fx, 0, fz), e); B.zoom += (zoom - B.zoom) * e;
   const [sx, sy] = B.fx.shake(time);
   place(B.v.set(B.focus.x + sx, 0, B.focus.z + sy), B.fit.dist / B.zoom);
@@ -201,13 +206,30 @@ export function render3D(cw, ch, rect, view) {
   const dpr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][quality]), key = cw + 'x' + ch;
   if (dprNow !== dpr || sizeKey !== key) { R.setPixelRatio(dpr); R.setSize(cw, ch, false); dprNow = dpr; sizeKey = key; }
   if (snap.tick < B.tick) { B.grid = ''; B.fires.clear(); B.bits.length = 0; B.falling.clear(); B.focus.set(7, 0, 6); B.zoom = 1; B.fx.clear(); } // a new round
-  B.tick = snap.tick; B.me = snap.players.find(p => p.slot === view.meSlot);
+  if (snap.tick === 0 && B.tick !== 0) { // round starts: begin close to your own character, then pull back
+    const me = snap.players.find(p => p.slot === view.meSlot); B.focus.set(me ? me.x : 7, 0, me ? me.y : 6); B.zoom = 2.1; B.party = 0;
+  }
+  B.down = view.result === 'below' ? 1.1 : view.result ? 0.5 : 0; B.side = view.result === 'side'; B.tick = snap.tick; B.me = snap.players.find(p => p.slot === view.meSlot);
   const fit = fit3D(cw, ch, rect);
   follow(snap, dt, view.playing, time);
   B.fireMat.uniforms.uT.value = time % 1000;
   updateGrid(snap, time); updateFire(snap, time); updateItems(snap, time); updateBombs(snap, time); updatePlayers(snap, view); updateSmall(snap, view); B.fx.update(time, quality);
-  R.render(scene, cam);
+  if (!view.dry) { R.render(scene, cam); warmed.add(B.arena); }
   return fit;
+}
+
+const warmed = new Set(); let warming = false;
+/** Gets one arena ready on the graphics card while the player is still in the menus, so a match starts without a pause. */
+export async function warm3D(ids, cw, ch, rect, snapFor, idle) {
+  const id = ids.find(a => !warmed.has(a));
+  if (!ready || failed || warming || !id || !idle()) return;
+  warming = true;
+  try {
+    if (!has3D(id)) return;
+    const view = { snap: snapFor(id), meSlot: 0, time: performance.now() / 1000, dt: 0.016, effects: { waves: [], puffs: [], hits: [] }, playing: false, dry: true };
+    render3D(cw, ch, rect, view); await R.compileAsync(scene, cam);
+    if (idle() && B.arena === id) { view.dry = false; render3D(cw, ch, rect, view); }
+  } catch (e) { console.warn('Could not prepare the arena early.', e); } finally { warming = false; }
 }
 
 function updateGrid(snap, time) {
@@ -401,4 +423,4 @@ function tuneQuality(dt) {
   if (slow > 2.5 && quality > 0) setQuality(quality - 1);
 }
 function setQuality(q) { quality = q; slow = 0; if (B) B.sun.castShadow = q > 0; }
-export const debug3D = { setQuality, get state() { return { ready, failed, quality, dprNow, calls: R?.info.render.calls, tris: R?.info.render.triangles, zoom: B?.zoom }; } };
+export const debug3D = { setQuality, get state() { return { ready, failed, quality, dprNow, warmed: [...warmed], mem: R && { ...R.info.memory }, calls: R?.info.render.calls, tris: R?.info.render.triangles, zoom: B?.zoom }; } };

@@ -11,6 +11,7 @@ void main(){ float r = length(vP), a;
   if (vK < .5) { a = clamp(1. - r, 0., 1.); a *= a * (3. - 2.*a); }
   else if (vK < 1.5) { float t = atan(vP.y, vP.x), e = .78 + .10*sin(t*5. + vC.r*90.) + .07*sin(t*11.) + .05*sin(t*17. + 1.); a = smoothstep(e, e*.35, r); }
   else if (vK < 2.5) { a = smoothstep(.16, 0., abs(r - .82)); }
+  else if (vK > 3.5) { a = step(abs(vP.x), .55) * step(abs(vP.y), .9); }
   else { float s = abs(vP.x) * abs(vP.y); a = clamp(1. - r, 0., 1.) * smoothstep(.07, 0., s); }
   if (a < .004) discard; gl_FragColor = vC * a; }`;
 
@@ -83,6 +84,11 @@ export function makeFx(T, scene) {
     land(x, z, time) {
       for (let k = 0; k < 6 * thin; k++) { const a = k / 6 * 6.28 + 0.4; add({ t0: time, life: 0.34, x: x + Math.cos(a) * 0.32, y: 0.1, z: z + Math.sin(a) * 0.32, vx: Math.cos(a) * 0.9, vy: 0.25, vz: Math.sin(a) * 0.9, s0: 0.2, s1: 0.46, h: '#e9e2d4', a: 0.5, solid: 1 }); }
     },
+    /** Paper confetti over a winner. */
+    confetti(x, z, time) {
+      const C = ['#ff4d6d', '#ffd23f', '#3ccf6a', '#3d9bff', '#b36bff', '#ffffff'];
+      for (let k = 0; k < 22 * thin; k++) add({ t0: time + R(0, 0.35), life: R(1.3, 2), x: x + R(-1.8, 1.8), y: R(2.2, 3), z: z + R(-1.2, 0.8), vx: R(-0.4, 0.4), vy: -R(0.9, 1.7), vz: 0, s0: 0.11, s1: 0.11, h: C[k % 6], a: 1, solid: 1, kind: 4, turn: R(-9, 9) });
+    },
     /** Dust behind fast feet. */
     step(x, z, time) { add({ t0: time, life: 0.35, x: x + R(-0.08, 0.08), y: 0.08, z, vy: 0.4, s0: 0.16, s1: 0.4, h: '#f3eee2', a: 0.45, solid: 1 }); },
     /** How far the camera is knocked about right now: [sideways, up]. */
@@ -106,7 +112,7 @@ export function makeFx(T, scene) {
         const a = p.a * (p.solid ? Math.min(1, k * 6) * (1 - k) : 1 - k * k);
         const size = p.s0 + (p.s1 - p.s0) * e, h = p.h2 && k > 0.45 ? p.h2 : p.h;
         if (p.streak) { const vy = p.vy - p.g * t, sx = p.vx, sy = vy * 0.47 - p.vz * 0.88; draw(up, x, y, z, size, h, a, 0, 0, Math.atan2(sy, sx), 3.2); }
-        else draw(p.floor ? flat : up, x, y, z, size, h, a, p.solid || 0, p.kind || 0, p.kind === 3 ? t * 5 : 0);
+        else draw(p.floor ? flat : up, x, y, z, size, h, a, p.solid || 0, p.kind || 0, p.kind === 3 ? t * 5 : (p.turn || 0) * t);
       }
       for (const L of [up, flat]) { L.g.instanceCount = L.n; L.pos.needsUpdate = L.col.needsUpdate = L.ext.needsUpdate = true; }
     },

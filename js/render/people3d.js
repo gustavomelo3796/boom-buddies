@@ -341,6 +341,6 @@ export function posePerson(f, p, time, cheer) {
   const shut = !p.alive || (time >= f.blink && time < f.blink + 0.13), tx = shut ? f.shut : f.open; if (f.mats[1].map !== tx) f.mats[1].map = tx;
   for (const q of f.mats) q.emissive.setScalar(white * 0.9);
   f.root.scale.setScalar(FIGURE * size);
-  f.root.visible = !(p.alive && p.invuln > 0 && Math.floor(time * 16) % 2 === 0);
+  f.root.visible = !(p.alive && !cheer && p.invuln > 0 && Math.floor(time * 16) % 2 === 0);
 }
 export const CAST_IDS = Object.keys(CAST);

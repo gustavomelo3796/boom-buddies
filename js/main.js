@@ -5,7 +5,7 @@ import { createRound, step, snapshot } from './game/sim.js';
 import { botInput } from './game/bot.js';
 import { CHARACTERS, SLOT_COLORS, drawCharacter, drawPortrait, pictureOutfits } from './render/characters.js';
 import { drawWorld, drawHud, drawHudSide, drawItem } from './render/draw.js';
-import { init3D, has3D, render3D, fit3D, debug3D } from './render/board3d.js';
+import { init3D, warm3D, has3D, render3D, fit3D, debug3D } from './render/board3d.js';
 import { createInput, isTouch } from './input.js';
 import { viewSize, insets, applyRotation, setupFullscreen, setupIosTip } from './phone.js';
 import { setupKeyboard } from './keyboard.js';
@@ -25,6 +25,10 @@ const saveProfile = () => localStorage.setItem('bb-profile', JSON.stringify(prof
 // ---------- screens ----------
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === id);
+  if (current !== id) {
+    const el = $(id); el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
+    if (id === 'game' || current === 'game') { const w = $('wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); }
+  }
   current = id;
   $('muteBtn').classList.toggle('in-game', id === 'game');
   input.setEnabled(id === 'game');
@@ -379,10 +383,10 @@ function startRound() {
   // Players who left stay out.
   const active = match.players.filter(p => p.isBot || p.slot === mySlot || lobby.seats[p.slot]);
   match.state = createRound({ arenaId, seed: (Math.random() * 2 ** 31) | 0, players: active });
-  match.cd = 3 * TPS;
+  match.cd = 4.5 * TPS; // the arena's name first, then 3, 2, 1
   match.after = 0;
   const a = getArena(arenaId);
-  setBanner(`<small>Round ${match.round}</small>${a.name}<small>${a.mechanic}</small>`, 2.2 * TPS);
+  setBanner(`<small>Round ${match.round}</small>${a.name}<small>${a.mechanic}</small>`, 1.5 * TPS);
   pushSnap(true);
 }
 
@@ -397,9 +401,9 @@ function hostTick() {
   const s = m.state;
   if (m.cd > 0) {
     m.cd--;
-    if (m.cd % TPS === 0) m.evBuf.push({ k: m.cd === 0 ? 'go' : 'count' });
+    if (m.cd % TPS === 0 && m.cd <= 3 * TPS) m.evBuf.push({ k: m.cd === 0 ? 'go' : 'count' });
     if (m.cd === 0) setBanner('GO!', 40);
-    else if (m.bannerT === 0 || m.cd < 3 * TPS - 1.6 * TPS) setBanner(String(Math.ceil(m.cd / TPS)), 2);
+    else if (m.cd <= 3 * TPS) setBanner(String(Math.ceil(m.cd / TPS)), 2);
     localLastPress = input.state.presses;
     for (const k in remoteIn) remoteIn[k].lastP = remoteIn[k].p;
   } else if (s.phase !== 'over') {
@@ -426,7 +430,7 @@ function hostTick() {
       const w = s.winner;
       if (w >= 0) m.stars[w] = (m.stars[w] || 0) + 1;
       const wp = s.players.find(p => p.slot === w);
-      setBanner(w >= 0 ? `${esc(wp.name)}<small>wins the round!</small>` : 'DRAW!<small>Nobody survived</small>', 3 * TPS);
+      setBanner(w >= 0 ? `${esc(wp.name)}<small>wins the round!</small><small class="stars">${'★'.repeat(m.stars[w])}<i>${'★'.repeat(Math.max(0, m.rtw - m.stars[w]))}</i></small>` : 'DRAW!<small>Nobody survived</small>', 3 * TPS);
       m.after = 3 * TPS;
       m.evBuf.push({ k: 'roundwin' });
     }
@@ -472,9 +476,11 @@ function handleEvents(ev, snap) {
   }
 }
 
+const resultUp = () => !$('resultBox').classList.contains('hidden');
 function showResult(res) {
   const box = $('resultBox'); box.classList.remove('hidden');
-  $('resultTitle').textContent = 'MATCH OVER';
+  $('resultTitle').textContent = 'WE HAVE A WINNER!';
+  box.classList.toggle('live', !canvas3D.hidden && !!res.winner); // the winner dances on the board behind a small card
   const ctx = canvasFit($('resultArt'), 300, 200);
   ctx.clearRect(0, 0, 300, 200);
   if (res.winner) {
@@ -597,7 +603,7 @@ function frame(now) {
     if (canvas3D.hidden === use3D) { canvas3D.hidden = !use3D; sizeControls(); }
     if (use3D) {
       gctx.clearRect(0, 0, gw, gh);
-      const a = render3D(gw, gh, boardRect(), { snap, meSlot: mySlot, time, dt, effects, playing: !view.banner && snap.phase !== 'over' });
+      const a = render3D(gw, gh, boardRect(), { snap, meSlot: mySlot, time, dt, effects, playing: !view.banner && snap.phase !== 'over', result: !resultUp() ? '' : document.documentElement.classList.contains('compact') ? 'side' : 'below' });
       if (phoneLayout) drawHudSide(gctx, gw, gh, a, safe, snap, view.stars || {}, view.rtw || 2, time);
       else drawHud(gctx, gw, hudTop(), snap, view.stars || {}, view.rtw || 2, time);
     } else if (phoneLayout) {
@@ -610,8 +616,14 @@ function frame(now) {
     }
     // banner
     const b = $('banner');
-    if (view.banner) { if (b.innerHTML !== view.banner) b.innerHTML = view.banner; b.classList.remove('hidden'); }
-    else b.classList.add('hidden');
+    if (view.banner && !resultUp()) {
+      if (b.dataset.html !== view.banner) { // a new message pops in
+        b.dataset.html = b.innerHTML = view.banner; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+        b.classList.toggle('big', /^(\d|GO!)$/.test(view.banner)); b.classList.toggle('high', snap.phase === 'over');
+      }
+      b.classList.remove('hidden');
+    }
+    else { b.classList.add('hidden'); b.dataset.html = ''; }
     // action button look
     const me = snap.players.find(p => p.slot === mySlot);
     const gun = me && me.shots > 0;
@@ -631,6 +643,19 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 init3D(canvas3D);
+// While in the menus, prepare the arenas one at a time (the chosen one first). The pretend round has one of everything in it.
+const warmSnap = id => {
+  const s = snapshot(createRound({ arenaId: id, seed: 1, players: [0, 1, 2, 3].map(k => ({ slot: k, name: '', char: k, outfit: 0, isBot: true })) }));
+  s.tick = 9; s.bombs = [[-1, 3, 1, 60]]; s.flames = [16]; s.items = ['bomb', 'fire', 'speed', 'kick', 'shield', 'gun'].map((t, k) => [k + 17, t]);
+  for (const p of s.players) { p.shield = true; p.invuln = 0; }
+  return s;
+};
+setInterval(() => {
+  if (current === 'game' || document.hidden) return;
+  const pick = lobby && lobby.settings && lobby.settings.arena, all = ARENAS.map(a => a.id);
+  if (!gw) resizeGame();
+  warm3D(pick && pick !== 'random' ? [pick] : all, gw, gh, boardRect(), warmSnap, () => current !== 'game');
+}, 700);
 
 function guestTick(now) {
   const go = current === 'game' && view && view.snap && guestView && view.cd <= 0 && view.snap.phase !== 'over';
