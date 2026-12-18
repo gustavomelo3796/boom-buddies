@@ -706,53 +706,87 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
   const side = dir === 'left' || dir === 'right';
   const face = dir === 'left' ? -1 : 1;
   const h = size * PIC_HEIGHT, sc = h / pic.h, w = pic.w * sc;
+  const mon = CHARACTERS[ci % CHARACTERS.length].monster;
 
-  // ---- work out the pose ----
+  // ---- pose ----
   const lvl = opts.speed || 0, run = lvl >= 2;
-  let liftL = 0, liftR = 0, swingL = 0, swingR = 0, bob = 0, rot = 0, sx = 1, sy = 1, dx = 0, kick = 0, flash = 0, alpha = 1;
-  if (opts.moving) {
-    // Steps follow the distance walked (2 steps per square), so feet never slide.
-    const ph = opts.walkDist != null ? opts.walkDist * Math.PI * 2 : t * (11 + lvl * 2.5);
-    const sn = Math.sin(ph), cs = Math.cos(ph);
-    if (side) { // legs swing forward/back from the hip, the front foot lifts a little
-      const amp = run ? 0.6 : 0.45;
-      swingL = sn * amp; swingR = -sn * amp;
-      liftL = Math.max(0, sn) * h * 0.025; liftR = Math.max(0, -sn) * h * 0.025;
-    } else { // facing up/down: knees lift in turn
-      const step = h * (run ? 0.08 : 0.06);
-      liftL = Math.max(0, sn) * step; liftR = Math.max(0, -sn) * step;
-      swingL = Math.max(0, sn) * 0.12; swingR = -Math.max(0, -sn) * 0.12;
+  // m: how much of a walk we are in (eases in when starting, out when stopping)
+  const m = opts.moveK != null ? opts.moveK : opts.moving ? 1 : 0;
+  // Phase follows the distance walked (it only ever counts up, so steps never play backwards).
+  const stride = run ? 1.15 : 0.95; // squares per full cycle (2 steps)
+  const ph = opts.walkDist != null ? opts.walkDist / stride * Math.PI * 2 : t * (9 + lvl * 2);
+  const legs = [ // [thigh angle, knee bend, lift] for the left and right leg of the picture
+    { a: 0, k: 0, l: 0, squash: 0 },
+    { a: 0, k: 0, l: 0, squash: 0 },
+  ];
+  let bob = 0, rot = 0, sx = 1, sy = 1, dx = 0, flash = 0, alpha = 1, headY = 0, headRot = 0;
+  for (let n = 0; n < 2; n++) {
+    const q = ph + n * Math.PI, sn = Math.sin(q), cs = Math.cos(q);
+    if (side) {
+      const A = run ? 0.62 : 0.46;
+      legs[n].a = sn * A * m;                                   // thigh swings forward/back
+      legs[n].k = Math.max(0, cs) * (run ? 0.95 : 0.7) * m;     // knee bends while the foot travels forward
+      legs[n].l = Math.max(0, cs) * h * 0.02 * m;
+    } else {
+      const up = Math.max(0, sn);                               // facing camera: knee comes up toward us
+      legs[n].l = up * h * (run ? 0.075 : 0.055) * m;
+      legs[n].squash = up * (run ? 0.3 : 0.22) * m;
+      legs[n].a = (n ? -1 : 1) * up * 0.06 * m;
     }
-    // body: up at mid-step, down when a foot lands; leans into the walk and sways side to side
-    bob = Math.abs(cs) * h * (run ? 0.04 : 0.028);
-    sy = 1 - (1 - Math.abs(cs)) * 0.035; sx = 1 + (1 - Math.abs(cs)) * 0.02;
-    rot = side ? face * (run ? 0.14 : 0.07) : sn * (run ? 0.07 : 0.05);
-  } else {
-    const br = Math.sin(t * 2.5) * 0.015;
-    sx = 1 - br; sy = 1 + br;
+  }
+  // body: lowest when the feet are apart, highest as they pass; leans into the walk
+  const b2 = (Math.cos(2 * ph) + 1) / 2;
+  bob = b2 * h * (run ? 0.045 : 0.03) * m;
+  sy = 1 + (b2 - 0.5) * 0.04 * m; sx = 1 - (b2 - 0.5) * 0.025 * m;
+  rot = side ? face * (run ? 0.13 : 0.055) * m : Math.sin(ph) * (run ? 0.06 : 0.04) * m;
+  // the head follows the body a moment later
+  headY = (Math.cos(2 * ph - 1.1) + 1) / 2 * h * 0.016 * m;
+  headRot = (side ? 0 : Math.sin(ph - 0.6) * 0.05) * m;
+  // standing still: breathing and a gentle weight shift
+  const idle = 1 - m;
+  if (idle > 0) {
+    const br = Math.sin(t * 2.4) * 0.018 * idle;
+    sx *= 1 - br * 0.6; sy *= 1 + br;
+    rot += Math.sin(t * 1.3) * 0.02 * idle;
+    headY += (Math.sin(t * 2.4 - 0.7) + 1) * h * 0.004 * idle;
+    headRot += Math.sin(t * 1.3 - 0.5) * 0.025 * idle;
+  }
+  // quick turn when changing direction
+  if (opts.turn != null && opts.turn < 1) {
+    const k = ease(opts.turn);
+    sx *= 0.55 + 0.45 * k; bob += Math.sin(Math.PI * k) * h * 0.03;
   }
   const act = opts.act;
-  if (act && act[0] === 'place') { // crouch down to drop the bomb
-    const c = Math.sin(Math.PI * (1 - act[1] / 14));
-    sy *= 1 - 0.2 * c; sx *= 1 + 0.1 * c; liftL = liftR = swingL = swingR = 0;
-  } else if (act && act[0] === 'kick') { // swing a leg, lean back
-    const c = Math.sin(Math.PI * (1 - act[1] / 18));
-    kick = c; rot -= (side ? face : 1) * 0.14 * c; liftL = liftR = swingL = 0; swingR = 0;
+  if (act && act[0] === 'place') { // dip down, put the bomb down, come back up
+    const k = 1 - act[1] / 14, c = Math.sin(Math.PI * k);
+    sy *= 1 - 0.2 * c; sx *= 1 + 0.1 * c; headY -= c * h * 0.03;
+    rot += (side ? face * 0.25 : 0) * c;
+    for (const L of legs) { L.a *= 1 - c; L.l *= 1 - c; L.k = Math.max(L.k * (1 - c), side ? 0.5 * c : 0); L.squash = Math.max(L.squash * (1 - c), side ? 0 : 0.18 * c); }
+  } else if (act && act[0] === 'kick') { // wind up, then a quick kick
+    const k = 1 - act[1] / 18;
+    const swing = k < 0.35 ? -ease(k / 0.35) * 0.55 : k < 0.55 ? -0.55 + ease((k - 0.35) / 0.2) * 1.55 : 1.0 * (1 - ease((k - 0.55) / 0.45));
+    const L = legs[1];
+    if (side) { L.a = swing; L.k = k < 0.35 ? 0.9 * ease(k / 0.35) : 0.1; L.l = 0; }
+    else { L.l = Math.max(0, swing) * h * 0.08; L.squash = Math.max(0, swing) * 0.25; }
+    legs[0].a = 0; legs[0].k = 0; legs[0].l = 0; legs[0].squash = 0;
+    rot -= (side ? face : 0) * 0.16 * Math.max(0, swing);
   } else if (act && act[0] === 'shot') { // recoil
     const c = Math.pow(act[1] / 14, 2);
     const fx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
     dx = -fx * c * size * 0.14; rot -= fx * 0.12 * c;
     if (!fx) sy *= 1 - 0.06 * c;
+    headRot -= fx * 0.1 * c;
   }
-  let lie = 0;
   if (opts.dead != null) { // knocked back, fall over, fade away
     const k = opts.dead;
     bob = k < 0.2 ? Math.sin(Math.PI * k / 0.2) * h * 0.18 : 0;
     flash = k < 0.25 ? 0.6 + 0.4 * Math.sin(k * 90) : 0;
-    lie = ease((k - 0.18) / 0.3);
+    const lie = ease((k - 0.18) / 0.3);
     rot = (side ? -face : 1) * lie * 1.45;
     alpha = k > 0.72 ? Math.max(0, 1 - (k - 0.72) / 0.28) : 1;
-    liftL = liftR = swingL = swingR = 0; sx = 1; sy = 1;
+    for (const L of legs) { L.a = 0; L.k = 0; L.l = 0; L.squash = 0; }
+    sx = 1; sy = 1; headY = 0; headRot = 0;
+    if (k < 0.2) { legs[0].a = 0.4 * Math.sin(Math.PI * k / 0.2); legs[1].a = -0.4 * Math.sin(Math.PI * k / 0.2); }
   }
 
   // ---- draw ----
@@ -765,20 +799,38 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
   const ov = Math.round(pic.h * 0.05);
   const legTop = Math.max(0, pic.hip - ov);
   const legH = pic.h - legTop;
-  const drawLeg = (sx0, sw, lift, swing) => {
+  const kneeY = legTop + Math.round(legH * 0.5);
+  const drawLeg = (sx0, sw, L) => {
     if (sw <= 0) return;
-    const lx = -w / 2 + sx0 * sc, ly = top + legTop * sc;
-    if (swing) { // pivot at the hip
-      const px = lx + sw * sc / 2, py = ly;
-      ctx.save(); ctx.translate(px, py - lift); ctx.rotate(-swing); ctx.translate(-px, -py);
-      ctx.drawImage(pic.c, sx0, legTop, sw, legH, lx, ly, sw * sc, legH * sc);
-      ctx.restore();
-    } else ctx.drawImage(pic.c, sx0, legTop, sw, legH, lx, ly - lift, sw * sc, legH * sc);
+    const lx = -w / 2 + sx0 * sc, hy = top + legTop * sc, pxh = lx + sw * sc / 2;
+    const thighH = (kneeY - legTop) * sc, shinH = (pic.h - kneeY) * sc;
+    ctx.save();
+    ctx.translate(pxh, hy - L.l);
+    ctx.rotate(-L.a);
+    if (L.squash) ctx.scale(1, 1 - L.squash); // knee toward the camera: leg looks shorter
+    // thigh
+    ctx.drawImage(pic.c, sx0, legTop, sw, kneeY - legTop + 1, -sw * sc / 2, 0, sw * sc, thighH + sc);
+    // shin, bent back at the knee
+    ctx.translate(0, thighH);
+    ctx.rotate(L.k);
+    ctx.drawImage(pic.c, sx0, kneeY, sw, pic.h - kneeY, -sw * sc / 2, 0, sw * sc, shinH);
+    ctx.restore();
   };
-  // the kicking leg is the right-hand one in the picture (the front one in side views)
-  drawLeg(0, pic.split, liftL, swingL);
-  drawLeg(pic.split, pic.w - pic.split, liftR, kick ? kick * 0.75 : swingR);
-  ctx.drawImage(pic.c, 0, 0, pic.w, pic.hip, -w / 2, top, w, pic.hip * sc);
+  // back leg first (the left-hand one in the picture), then the front one
+  drawLeg(0, pic.split, legs[0]);
+  drawLeg(pic.split, pic.w - pic.split, legs[1]);
+  // body, then the head on top so it can move a little on its own
+  const f = !mon && pic.face;
+  const neck = f ? Math.min(pic.hip - ov, Math.round(f.y + f.s * 0.3)) : 0;
+  if (neck > pic.h * 0.15) {
+    const ov2 = Math.round(pic.h * 0.03);
+    ctx.drawImage(pic.c, 0, neck - ov2, pic.w, pic.hip - neck + ov2, -w / 2, top + (neck - ov2) * sc, w, (pic.hip - neck + ov2) * sc);
+    ctx.save();
+    const nx = -w / 2 + f.x * sc, ny = top + neck * sc;
+    ctx.translate(nx, ny + headY); ctx.rotate(headRot); ctx.translate(-nx, -ny);
+    ctx.drawImage(pic.c, 0, 0, pic.w, neck, -w / 2, top, w, neck * sc);
+    ctx.restore();
+  } else ctx.drawImage(pic.c, 0, 0, pic.w, pic.hip, -w / 2, top, w, pic.hip * sc);
   if (dir === 'up' && !hasView) { ctx.globalAlpha *= 0.18; ctx.drawImage(silhouette(pic.c, '#000'), -w / 2, top, w, h); }
   if (flash) { ctx.globalAlpha = flash * alpha; ctx.drawImage(pic.white, -w / 2, top, w, h); }
   ctx.restore();

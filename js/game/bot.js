@@ -77,6 +77,10 @@ function bfs(s, sx, sy, danger, perTile, avoidDanger) {
         const lx = nx + dx * 2, ly = ny + dy * 2, li = idx(lx, ly);
         if (lx >= 0 && ly >= 0 && lx < W && ly < H && s.grid[li] === FLOOR && !bombAt(s, lx, ly)) {
           if (dist[li] >= 0 || s.tileKind[li] === 'jelly') continue;
+          // don't jump into a dead-end pocket you could never bomb your way out of
+          let open = 0;
+          for (const [ex, ey] of D4) { const ei = idx(lx + ex, ly + ey); if (s.grid[ei] === FLOOR) open++; }
+          if (open < 2) continue;
           nx = lx; ny = ly; ni = li;
         }
       }
@@ -120,6 +124,22 @@ function clearLine(s, x0, y0, x1, y1) {
   return true;
 }
 
+// Small repeatable random numbers so each bot behaves differently (no two bots mirroring each other).
+function rnd(a, b, c) {
+  let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+// Each bot has its own personality: how keen it is to bomb, to chase, and to pick up items.
+const PERSONALITY = [
+  { bomb: 0.35, chase: 1.0, greed: 6 },
+  { bomb: 0.2, chase: 0.6, greed: 9 },
+  { bomb: 0.5, chase: 1.4, greed: 4 },
+  { bomb: 0.28, chase: 0.8, greed: 7 },
+];
+// Memory per round: where each bot has been standing, to notice when it is going round in circles.
+const memo = new WeakMap();
+
 export function botInput(s, slot) {
   const p = s.players.find(q => q.slot === slot);
   const none = { dx: 0, dy: 0, act: false };
@@ -128,6 +148,18 @@ export function botInput(s, slot) {
   const perTile = Math.ceil(1 / (C.BASE_SPEED + p.speed * C.SPEED_STEP));
   const danger = dangerMap(s);
   const enemies = s.players.filter(q => q.alive && q.slot !== slot);
+  const me_ = PERSONALITY[slot % 4];
+  let mm = memo.get(s); if (!mm) memo.set(s, mm = {});
+  const mem = mm[slot] || (mm[slot] = { visits: new Map(), wander: -1, until: 0 });
+  if (s.tick % 30 === 0) { // every half second, remember the square; forget old ones slowly
+    mem.visits.set(me, (mem.visits.get(me) || 0) + 1);
+    if (s.tick % 600 === 0) mem.visits.clear();
+  }
+  // Going in circles in the same few squares: wander somewhere new for a few seconds.
+  if ((mem.visits.get(me) || 0) > 8 && s.tick > mem.until) {
+    mem.visits.clear();
+    mem.wander = Math.floor(rnd(s.tick, slot, 7) * W * H); mem.until = s.tick + 240;
+  }
 
   // 1. Get out of danger.
   if (danger[me] !== Infinity) {
@@ -175,7 +207,7 @@ export function botInput(s, slot) {
       const ex = Math.round(e.x), ey = Math.round(e.y);
       if ((ex === cx || ey === cy) && Math.abs(ex - cx) + Math.abs(ey - cy) <= p.range && clearLine(s, cx, cy, ex, ey)) worth = true;
     }
-    if (worth && (s.tick + slot * 7) % 4 === 0) {
+    if (worth && rnd(s.tick, slot, 3) < me_.bomb) {
       const d2 = dangerMap(s, { x: cx, y: cy, range: p.range, t: C.FUSE });
       const { dist } = bfs(s, cx, cy, d2, perTile, false);
       let escape = false;
@@ -190,7 +222,7 @@ export function botInput(s, slot) {
   for (let i = 0; i < W * H; i++) {
     if (dist[i] < 0) continue;
     let score = Infinity;
-    if (s.items[i]) score = dist[i] - 6;
+    if (s.items[i]) score = dist[i] - me_.greed;
     else {
       const x = i % W, y = (i / W) | 0;
       if (p.shots > 0) {
@@ -209,10 +241,16 @@ export function botInput(s, slot) {
         for (const e of enemies) {
           const ex = Math.round(e.x), ey = Math.round(e.y);
           const d = Math.abs(ex - x) + Math.abs(ey - y);
-          if (d <= 2) score = Math.min(score, dist[i] + 3 + d);
+          if (d <= 2) score = Math.min(score, dist[i] + (3 + d) / me_.chase);
         }
       }
     }
+    if (mem.wander >= 0 && s.tick < mem.until) { // wandering: head for the chosen area
+      const wx = mem.wander % W, wy = (mem.wander / W) | 0;
+      score = Math.min(score, dist[i] * 0.3 + Math.abs((i % W) - wx) + Math.abs(((i / W) | 0) - wy));
+    }
+    // a little personal randomness (changes every 2 seconds) so bots pick different targets
+    score += rnd(i, slot, (s.tick / 120) | 0) * 2.5;
     if (score < bestScore) { bestScore = score; target = i; }
   }
   if (target < 0) {

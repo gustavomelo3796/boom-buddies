@@ -58,7 +58,8 @@ export function sfx(kind) {
     case 'crack': noise(0.15, 0.4, 2500); break;
     case 'thud': noise(0.2, 0.5, 300); break;
     case 'bounce': tone(300, 0.2, 'sine', 0.3, 900); break;
-    case 'wave': noise(0.9, 0.35, 600); break;
+    case 'wave': noise(1.1, 0.55, 1400); noise(0.6, 0.25, 5000, 0.15, null, null, 'highpass'); tone(110, 0.5, 'sine', 0.3, 50); break;
+    case 'wavewarn': [0, 0.5, 1, 1.5, 2, 2.4].forEach((d, i) => tone(i > 3 ? 880 : 660, 0.12, 'square', 0.1, null, d)); noise(2.8, 0.12, 900); break;
     case 'vent': noise(0.4, 0.5, 900); break;
     case 'overtime': [440, 440, 660].forEach((f, i) => tone(f, 0.15, 'square', 0.15, null, i * 0.18)); break;
     case 'count': tone(660, 0.12, 'square', 0.15); break;

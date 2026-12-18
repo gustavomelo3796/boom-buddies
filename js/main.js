@@ -560,7 +560,7 @@ function frame(now) {
   for (const list of [effects.waves, effects.puffs]) {
     for (const f of list) f.t += dt;
   }
-  effects.waves = effects.waves.filter(f => f.t < 0.6);
+  effects.waves = effects.waves.filter(f => f.t < 0.8);
   effects.puffs = effects.puffs.filter(f => f.t < f.life);
 
   // music: calm in menus, upbeat in matches, faster in overtime

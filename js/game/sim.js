@@ -307,6 +307,7 @@ function updateWave(s) {
   } else if (--w.next <= 0) {
     w.side = ['top', 'bottom', 'left', 'right'][Math.floor(rand(s) * 4)];
     w.warn = C.WAVE_WARN;
+    s.events.push({ k: 'wavewarn', side: w.side });
   }
 }
 
@@ -441,7 +442,7 @@ export function snapshot(s) {
       maxBombs: p.maxBombs, range: p.range, speed: p.speed, kick: p.kick, jump: p.jump ? p.jump.t / C.JUMP_T : 0,
       act: p.actK ? [p.actK, p.actT] : null,
     })),
-    closeNext: closingNext(s), wave: s.wave.warn ? s.wave.side : null,
+    closeNext: closingNext(s), wave: s.wave.warn ? [s.wave.side, s.wave.warn / C.WAVE_WARN] : null,
     ending: s.ending, winner: s.winner,
   };
 }
