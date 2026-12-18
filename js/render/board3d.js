@@ -1,12 +1,13 @@
 // The match drawn as a real 3D board (Three.js): blocks with light and shadows, a tilted camera that follows the action.
-// Characters are still our drawn pictures, standing up on the board. If 3D can't start, main.js keeps using the 2D board.
+// Characters are real 3D figures (people3d.js); their pictures are used instead if one can't be built. If 3D can't start, main.js keeps using the 2D board.
 import { W, H, FUSE } from '../game/constants.js';
-import { SLOT_COLORS } from './characters.js';
+import { SLOT_COLORS, CHARACTERS } from './characters.js';
 import { paintPlayer, specialTiles } from './draw.js';
 import { drawItemIcon, ITEM_COLORS } from './icons.js';
 import { setThree, rand, lam, color, tex, roundBox, lying, instances, put } from './kit3d.js';
 import { makeTheme } from './themes3d.js';
 import { makeFx } from './fx3d.js';
+import { makePerson, posePerson } from './people3d.js';
 
 const THREE_URL = 'https://unpkg.com/three@0.170.0/build/three.module.min.js';
 const ELEV = 62 * Math.PI / 180;       // camera height angle
@@ -69,6 +70,22 @@ void main(){
   gl_FragColor = vec4(c, vF.y);
 }`;
 
+// Shield: a thin bubble that glows at its edge.
+const BUBBLE_VS = 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); vP = normalize(-m.xyz); gl_Position = projectionMatrix * m; vec4 q = projectionMatrix * vec4(m.xy, m.z + .5, 1.); gl_Position.z = q.z / q.w * gl_Position.w; }';
+const BUBBLE_FS = `uniform float uT; varying vec3 vN; varying vec3 vP;
+void main(){ float f = 1. - abs(dot(vN, vP)), s = smoothstep(.93, .99, dot(vN, normalize(vec3(-.5, .65, .6)))); gl_FragColor = vec4(mix(vec3(.36,.85,1.), vec3(1.), max(s, f*f*f)), .10 + .75*f*f + .8*s + .05*sin(uT*5.)); }`;
+const arrowTex = hex => tex(64, 64, g => { g.beginPath(); g.moveTo(8, 14); g.lineTo(56, 14); g.lineTo(32, 54); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = hex; g.fill(); });
+
+/** The 3D figure for a player, made the first time that character is seen. Null when it can't be built. */
+function personFor(m, p) {
+  const who = p.char + '|' + p.outfit;
+  if (m.who === who) return m.person;
+  if (m.person) { scene.remove(m.person.root); m.person.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const q of m.person.mats) q.dispose(); m.person.open.dispose(); m.person.shut.dispose(); }
+  m.who = who; m.person = null;
+  try { m.person = makePerson(T, CHARACTERS[p.char % CHARACTERS.length].id, p.outfit); scene.add(m.person.root); } catch (e) { console.warn('3D figure failed, using the picture.', e); }
+  return m.person;
+}
+
 // ---------- build once ----------
 function build() {
   scene = new T.Scene(); scene.background = new T.Color();
@@ -121,8 +138,10 @@ function build() {
     const ring = new T.Mesh(new T.RingGeometry(0.33, 0.42, 36), new T.MeshBasicMaterial({ color: SLOT_COLORS[k], transparent: true, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 1;
     const blob = new T.Mesh(new T.CircleGeometry(0.36, 24), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.2, depthWrite: false })); blob.rotation.x = -Math.PI / 2;
     pic.matrixAutoUpdate = false;
-    for (const m of [pic, caster, ring, blob]) { m.visible = false; scene.add(m); }
-    B.players.push({ g: c.getContext('2d'), t, pic, caster, ring, blob });
+    const bubble = new T.Mesh(B.bubbleG ||= new T.SphereGeometry(0.62, 28, 20), new T.ShaderMaterial({ vertexShader: BUBBLE_VS, fragmentShader: BUBBLE_FS, transparent: true, depthWrite: false, uniforms: { uT: B.fireMat.uniforms.uT } })); bubble.renderOrder = 5;
+    const arrow = new T.Sprite(new T.SpriteMaterial({ map: arrowTex(SLOT_COLORS[k]), transparent: true, depthTest: false })); arrow.renderOrder = 8; arrow.scale.setScalar(0.34);
+    for (const m of [pic, caster, ring, blob, bubble, arrow]) { m.visible = false; scene.add(m); }
+    B.players.push({ g: c.getContext('2d'), t, pic, caster, ring, blob, bubble, arrow, person: null, who: '' });
   }
 }
 
@@ -306,8 +325,20 @@ function updatePlayers(snap, view) {
     const p = snap.players.find(q => q.slot === k);
     const hidden = p && p.alive && kind[at(p)] === 'bush' && k !== meSlot && !spectator;
     const show = !!p && !hidden && (p.alive || p.deadT <= 70);
-    for (const o of [m.pic, m.caster, m.ring, m.blob]) o.visible = show;
+    for (const o of [m.pic, m.caster, m.ring, m.blob, m.bubble, m.arrow]) o.visible = false;
+    const f = p && personFor(m, p); if (f) f.root.visible = false;
     if (!show) return;
+    const lift = p.jump ? Math.sin(Math.PI * p.jump) * 0.9 : 0;
+    if (f) {
+      posePerson(f, p, time, snap.phase === 'over' && snap.winner === k);
+      f.root.position.set(p.x, lift, p.y + 0.2);
+      m.ring.position.set(p.x, 0.025, p.y + 0.16); m.ring.visible = p.alive; m.blob.position.set(p.x, 0.02, p.y + 0.16); m.blob.visible = p.alive && quality === 0;
+      m.bubble.visible = p.alive && p.shield; m.bubble.position.set(p.x, lift + 0.5, p.y - 0.08);
+      m.arrow.visible = p.alive && k === meSlot; m.arrow.position.set(p.x, lift + 1.32 + Math.sin(time * 6) * 0.04, p.y - 0.55);
+      if (p.moving && p.alive && !p.jump && p.speed >= 2 && time - (m.dust || 0) > 0.13) { m.dust = time; B.fx.step(p.x, p.y + 0.2, time); }
+      return;
+    }
+    m.pic.visible = m.caster.visible = m.ring.visible = m.blob.visible = true;
     m.g.clearRect(0, 0, CW, CH);
     paintPlayer(m.g, p, CW / 2, CH - 12, PX, time, k === meSlot);
     m.t.needsUpdate = true;

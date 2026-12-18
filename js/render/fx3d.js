@@ -83,6 +83,8 @@ export function makeFx(T, scene) {
     land(x, z, time) {
       for (let k = 0; k < 6 * thin; k++) { const a = k / 6 * 6.28 + 0.4; add({ t0: time, life: 0.34, x: x + Math.cos(a) * 0.32, y: 0.1, z: z + Math.sin(a) * 0.32, vx: Math.cos(a) * 0.9, vy: 0.25, vz: Math.sin(a) * 0.9, s0: 0.2, s1: 0.46, h: '#e9e2d4', a: 0.5, solid: 1 }); }
     },
+    /** Dust behind fast feet. */
+    step(x, z, time) { add({ t0: time, life: 0.35, x: x + R(-0.08, 0.08), y: 0.08, z, vy: 0.4, s0: 0.16, s1: 0.4, h: '#f3eee2', a: 0.45, solid: 1 }); },
     /** How far the camera is knocked about right now: [sideways, up]. */
     shake(time) {
       let x = 0, y = 0;
