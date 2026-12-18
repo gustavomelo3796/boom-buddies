@@ -24,14 +24,14 @@
       <h1 class="logo"><span>BOOM</span><span>BUDDIES</span></h1>
       <canvas id="homeCrew" width="640" height="170"></canvas>
       <label class="field">Your name
-        <input id="nameInput" maxlength="12" autocomplete="off" placeholder="Type your name">
+        <input id="nameInput" data-kb="name" data-kb-label="Your name:" maxlength="12" autocomplete="off" placeholder="Type your name">
       </label>
       <div class="row">
         <button id="createBtn" class="btn orange">Create Room</button>
         <button id="joinShowBtn" class="btn blue">Join Room</button>
       </div>
       <div id="joinBox" class="join-box hidden">
-        <input id="codeInput" maxlength="4" autocomplete="off" placeholder="CODE" class="code-input">
+        <input id="codeInput" data-kb="code" data-kb-label="Room code:" maxlength="4" autocomplete="off" placeholder="CODE" class="code-input">
         <button id="joinBtn" class="btn orange">Join</button>
       </div>
       <button id="soloBtn" class="btn ghost">Practice vs 3 bots</button>
@@ -106,6 +106,7 @@
   </section>
 
   <div id="rotate" class="rotate hidden"><div>📱↻<p>Turn your phone sideways to play</p></div></div>
+  <button id="muteBtn" class="mute" title="Sound on/off">🔊</button>
   <div id="toast" class="toast hidden"></div>
 </div>
 

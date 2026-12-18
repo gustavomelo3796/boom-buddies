@@ -55,3 +55,37 @@ test('bots do not blow themselves up in the first 20 seconds most of the time', 
   }
   assert.ok(survivors / total > 0.5, `survival ${survivors}/${total}`);
 });
+
+test('bot with the gun keeps moving and uses its shots (does not freeze)', async () => {
+  const { createRound, step } = await import('../js/game/sim.js');
+  const { botInput } = await import('../js/game/bot.js');
+  const players = [0, 1, 2, 3].map(slot => ({ slot, name: 'B' + slot, char: 0, outfit: 0, isBot: true }));
+  const s = createRound({ arenaId: 'park', seed: 7, players });
+  const b = s.players[0]; b.shots = 2;
+  const start = [b.x, b.y];
+  let moved = false;
+  for (let t = 0; t < 900 && b.alive; t++) {
+    const inputs = {};
+    for (const q of s.players) inputs[q.slot] = q.slot === 0 ? botInput(s, 0) : { dx: 0, dy: 0, act: false };
+    step(s, inputs);
+    if (b.x !== start[0] || b.y !== start[1]) moved = true;
+    if (b.shots === 0) break;
+  }
+  assert.ok(moved, 'bot moved');
+  assert.equal(b.shots, 0, 'bot used both shots within 15 seconds');
+});
+
+test('bots on Candy Land use jelly pads instead of getting stuck at them', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const players = [0, 1, 2, 3].map(slot => ({ slot, name: 'B' + slot, char: 0, outfit: 0, isBot: true }));
+    const s = createRound({ arenaId: 'candy', seed, players });
+    let bounces = 0;
+    for (let t = 0; t < 60 * 90 && s.phase !== 'over'; t++) {
+      const inputs = {};
+      for (const q of s.players) inputs[q.slot] = botInput(s, q.slot);
+      step(s, inputs);
+      bounces += s.events.filter(e => e.k === 'bounce').length;
+    }
+    assert.ok(bounces > 0, `seed ${seed}: bots bounced on jelly`);
+  }
+});

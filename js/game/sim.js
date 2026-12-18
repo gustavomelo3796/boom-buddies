@@ -31,7 +31,7 @@ export function createRound({ arenaId, seed, players }) {
         slot: pl.slot, name: pl.name, char: pl.char, outfit: pl.outfit, isBot: !!pl.isBot,
         x, y, dir: 'down', dx: 0, dy: 1, moving: false, alive: true, deadT: 0,
         maxBombs: 1, range: C.START_RANGE, speed: 0, kick: false, shield: false, invuln: 0, shots: 0,
-        slide: null, jump: null, lastTile: idx(x, y), actK: null, actT: 0,
+        slide: null, jump: null, lastTile: idx(x, y), actK: null, actT: 0, gunCd: 0,
       };
     }),
     closing: null, wave: { next: C.WAVE_EVERY, warn: 0, side: null },
@@ -129,7 +129,8 @@ function movePlayer(s, p, inDx, inDy) {
 function placeOrFire(s, p) {
   const cx = Math.round(p.x), cy = Math.round(p.y);
   if (p.shots > 0) {
-    p.shots--;
+    if (p.gunCd > 0) return; // short pause between shots so each one is a separate shot
+    p.shots--; p.gunCd = C.GUN_COOLDOWN;
     s.bullets.push({ id: s.nextId++, x: p.x + p.dx * 0.3, y: p.y + p.dy * 0.3, dx: p.dx, dy: p.dy, owner: p.slot });
     s.events.push({ k: 'shot' });
     p.actK = 'shot'; p.actT = 14;
@@ -362,6 +363,7 @@ export function step(s, inputs = {}) {
     if (!p.alive) { p.deadT++; continue; }
     if (p.invuln > 0) p.invuln--;
     if (p.actT > 0 && --p.actT === 0) p.actK = null;
+    if (p.gunCd > 0) p.gunCd--;
     if (p.jump) {
       p.jump.t++;
       const k = p.jump.t / C.JUMP_T;

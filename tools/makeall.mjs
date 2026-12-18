@@ -116,7 +116,7 @@ function finish(rawFile, outFile) {
 
 const VIEWS = {
   back: 'Show this exact same character seen from directly behind (back view): we see the back of the head, hair and outfit, standing straight, arms relaxed at sides, both feet visible, same size, same proportions, same 3D cartoon style. Plain pure white background.',
-  side: 'Show this exact same character in side view, facing to the right, walking pose with one leg forward and one leg back, arms relaxed, full body, both feet visible, same face, same outfit, same proportions, same 3D cartoon style. Plain pure white background.',
+  side: 'Show this exact same character in side profile view, facing to the RIGHT (nose and toes pointing to the right edge of the image), walking pose with one leg forward and one leg back, arms relaxed, full body, both feet visible, same face, same outfit, same proportions, same 3D cartoon style. Plain pure white background.',
 };
 
 let only = process.argv.slice(2);

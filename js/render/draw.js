@@ -43,12 +43,21 @@ function drawFloor(ctx, pal, x, y, t, i) {
 
 function drawPillar(ctx, pal, x, y, t, border, arenaId) {
   const pic = art(`${arenaId}/${border ? 'wall' : 'pillar'}`) || (border && art(`${arenaId}/pillar`));
-  if (pic) { drawObj(ctx, pic, x, y, t, border ? 1.02 : 0.96, 0, !border); return; }
+  if (pic) {
+    // Candy cubes look like an optical illusion when they overlap: keep each one inside its square.
+    if (arenaId === 'candy') { drawFit(ctx, pic, x, y, t, border ? 1 : 0.92); return; }
+    drawObj(ctx, pic, x, y, t, border ? 1.02 : 0.96, 0, !border); return;
+  }
   const top = border ? shade(pal.border, 25) : pal.wallTop, side = border ? pal.border : pal.wall;
   ctx.fillStyle = side; ctx.fillRect(x, y, t, t);
   ctx.fillStyle = top; ctx.fillRect(x + 2, y + 2, t - 4, t * 0.72);
   ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, t - 1, t - 1);
   ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x + 4, y + 4, t * 0.3, 3);
+}
+
+function drawFit(ctx, pic, x, y, t, k) {
+  const sz = t * k, r = Math.min(sz / pic.w, sz / pic.h), w = pic.w * r, h = pic.h * r;
+  ctx.drawImage(pic.c, x + (t - w) / 2, y + (t - h) / 2, w, h);
 }
 
 function drawBrick(ctx, arenaId, pal, x, y, t, burnK) {
@@ -59,7 +68,7 @@ function drawBrick(ctx, arenaId, pal, x, y, t, burnK) {
     ctx.globalAlpha = burnK;
   }
   const pic = art(`${arenaId}/brick`);
-  if (pic) { drawObj(ctx, pic, x, y, t, 0.9); ctx.restore(); return; }
+  if (pic) { if (arenaId === 'candy') drawFit(ctx, pic, x, y, t, 0.86); else drawObj(ctx, pic, x, y, t, 0.9); ctx.restore(); return; }
   const p = t * 0.06;
   switch (arenaId) {
     case 'park': // wooden crate
@@ -257,6 +266,7 @@ function drawFlame(ctx, x, y, t, time, i, flameSet) {
 }
 
 // Darken bright floors a little so blocks stand out.
+const PLAIN_FLOOR = new Set(['candy']);
 const FLOOR_TINT = { beach: 'rgba(150,95,40,.28)', snow: 'rgba(60,100,160,.16)', candy: 'rgba(160,60,110,.12)' };
 
 // ---------- the whole scene ----------
@@ -285,7 +295,8 @@ export function drawWorld(ctx, cw, chh, view) {
   const grid = snap.grid;
   const burns = new Set(snap.burns);
   // floors
-  const floorPic = art(`${snap.arenaId}/floor`);
+  // Candy Land: a plain two-tone floor reads much more clearly than its busy picture.
+  const floorPic = PLAIN_FLOOR.has(snap.arenaId) ? null : art(`${snap.arenaId}/floor`);
   if (floorPic) ctx.drawImage(floorPic.c, ox, oy, t * W, t * H);
   if (floorPic && FLOOR_TINT[snap.arenaId]) { ctx.fillStyle = FLOOR_TINT[snap.arenaId]; ctx.fillRect(ox, oy, t * W, t * H); }
   for (let i = 0; i < W * H; i++) {
@@ -334,11 +345,13 @@ export function drawWorld(ctx, cw, chh, view) {
     } });
   }
   for (const b of snap.bombs) drawables.push({ y: b[2], z: 1, fn: () => drawBomb(ctx, ox + b[1] * t + t / 2, oy + b[2] * t + t / 2, t, b[3], time) });
+  // Out of the round (or just watching): you can faintly see who is hiding in a bush.
+  const spectator = !snap.players.some(q => q.slot === meSlot && q.alive);
   for (const p of snap.players) {
     if (!p.alive && p.deadT > 70) continue;
     const i = Math.round(p.y) * W + Math.round(p.x);
     const hidden = sp.kind[i] === 'bush' && p.slot !== meSlot && p.alive && !p.jump;
-    if (hidden) continue;
+    if (hidden && !spectator) continue;
     drawables.push({ y: p.y + 0.01, z: 2, fn: () => drawPlayer(ctx, p, ox, oy, t, time, p.slot === meSlot) });
   }
   drawables.sort((a, b) => a.y - b.y || a.z - b.z);
@@ -348,7 +361,8 @@ export function drawWorld(ctx, cw, chh, view) {
   for (let i = 0; i < W * H; i++) {
     if (sp.kind[i] !== 'bush') continue;
     const mine = snap.players.find(p => p.slot === meSlot && p.alive && Math.round(p.y) * W + Math.round(p.x) === i);
-    drawBush(ctx, ox + (i % W) * t, oy + Math.floor(i / W) * t, t, mine ? 0.55 : 1);
+    const peek = spectator && snap.players.some(p => p.alive && Math.round(p.y) * W + Math.round(p.x) === i);
+    drawBush(ctx, ox + (i % W) * t, oy + Math.floor(i / W) * t, t, mine ? 0.55 : peek ? 0.82 : 1);
   }
   // flames
   const flameSet = new Set(snap.flames);
@@ -431,7 +445,7 @@ function drawPlayer(ctx, p, ox, oy, t, time, isMe) {
   }
   const holdGun = p.shots > 0 || (p.act && p.act[0] === 'shot');
   if (holdGun && p.dir === 'up') drawGun(ctx, p, cx, footY - jumpH, t);
-  drawCharacter(ctx, p.char, p.outfit, cx, footY - jumpH, t, p.dir, time, { moving: p.moving, speed: p.speed, act: p.act });
+  drawCharacter(ctx, p.char, p.outfit, cx, footY - jumpH, t, p.dir, time, { moving: p.moving, speed: p.speed, act: p.act, walkDist: p.x + p.y });
   if (holdGun && p.dir !== 'up') drawGun(ctx, p, cx, footY - jumpH, t);
   if (p.shield) {
     const r = t * 0.62;

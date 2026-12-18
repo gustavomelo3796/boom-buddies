@@ -14,6 +14,7 @@ export const SPEED_STEP = 0.013;
 export const MAX_SPEED_LVL = 3;
 export const START_RANGE = 2;
 export const GUN_SHOTS = 2;
+export const GUN_COOLDOWN = 18; // ticks between two gun shots
 export const BULLET_SPEED = 0.4;
 export const KICK_SPEED = 0.16;
 export const CONVEYOR_SPEED = 0.03;

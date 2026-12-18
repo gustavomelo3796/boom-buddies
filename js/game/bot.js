@@ -66,12 +66,20 @@ function bfs(s, sx, sy, danger, perTile, avoidDanger) {
     const i = q.shift();
     const x = i % W, y = (i / W) | 0;
     for (const [dx, dy] of D4) {
-      const nx = x + dx, ny = y + dy, ni = idx(nx, ny);
+      let nx = x + dx, ny = y + dy, ni = idx(nx, ny);
       if (nx < 0 || ny < 0 || nx >= W || ny >= H || dist[ni] >= 0) continue;
       if (s.grid[ni] !== FLOOR || bombAt(s, nx, ny)) continue;
-      // Ice, jelly and tracks move you in ways this simple planner can't predict.
+      // Ice and tracks move you in ways this simple planner can't predict.
       const kind = s.tileKind[ni];
-      if (kind === 'ice' || kind === 'jelly' || kind === 'conveyor') continue;
+      if (kind === 'ice' || kind === 'conveyor') continue;
+      if (kind === 'jelly') {
+        // A jelly pad bounces you 2 squares further the way you walked onto it.
+        const lx = nx + dx * 2, ly = ny + dy * 2, li = idx(lx, ly);
+        if (lx >= 0 && ly >= 0 && lx < W && ly < H && s.grid[li] === FLOOR && !bombAt(s, lx, ly)) {
+          if (dist[li] >= 0 || s.tileKind[li] === 'jelly') continue;
+          nx = lx; ny = ly; ni = li;
+        }
+      }
       const arrive = (dist[i] + 1) * perTile;
       // Never walk into a square that will be burning when we get there.
       if (danger[ni] <= arrive + 20 && danger[ni] >= arrive - perTile - 35) continue;
@@ -136,9 +144,24 @@ export function botInput(s, slot) {
       const ex = Math.round(e.x), ey = Math.round(e.y);
       if ((ex === cx || ey === cy) && Math.abs(ex - cx) + Math.abs(ey - cy) <= 8 && clearLine(s, cx, cy, ex, ey)) {
         const dx = Math.sign(ex - cx), dy = Math.sign(ey - cy);
-        if (p.dx === dx && p.dy === dy) return { dx: 0, dy: 0, act: true };
+        if (p.dx === dx && p.dy === dy) return { dx: 0, dy: 0, act: p.gunCd === 0 };
         return { dx, dy, act: false };
       }
+    }
+    // No one in line: shoot the nearest brick in a straight line to open paths.
+    let best = null;
+    for (const [dx, dy] of D4) {
+      for (let r = 1; r <= 5; r++) {
+        const x = cx + dx * r, y = cy + dy * r, i = idx(x, y);
+        if (x < 0 || y < 0 || x >= W || y >= H) break;
+        const g = s.grid[i];
+        if (g === BRICK) { if (!s.burn[i] && (!best || r < best.r)) best = { dx, dy, r }; break; }
+        if (g !== FLOOR || bombAt(s, x, y)) break;
+      }
+    }
+    if (best) {
+      if (p.dx === best.dx && p.dy === best.dy) return { dx: 0, dy: 0, act: p.gunCd === 0 };
+      return { dx: best.dx, dy: best.dy, act: false };
     }
   }
 
@@ -170,14 +193,24 @@ export function botInput(s, slot) {
     if (s.items[i]) score = dist[i] - 6;
     else {
       const x = i % W, y = (i / W) | 0;
-      for (const [dx, dy] of D4) {
-        const ni = idx(x + dx, y + dy);
-        if (s.grid[ni] === BRICK && !s.burn[ni]) { score = Math.min(score, dist[i] + 1); }
-      }
-      for (const e of enemies) {
-        const ex = Math.round(e.x), ey = Math.round(e.y);
-        const d = Math.abs(ex - x) + Math.abs(ey - y);
-        if (d <= 2) score = Math.min(score, dist[i] + 3 + d);
+      if (p.shots > 0) {
+        // Hunting with the gun: get in a straight clear line with someone.
+        for (const e of enemies) {
+          const ex = Math.round(e.x), ey = Math.round(e.y);
+          const d = Math.abs(ex - x) + Math.abs(ey - y);
+          if ((ex === x || ey === y) && d <= 8 && d > 0 && clearLine(s, x, y, ex, ey)) score = Math.min(score, dist[i] - 2);
+          else score = Math.min(score, dist[i] + d * 0.7 + 4);
+        }
+      } else {
+        for (const [dx, dy] of D4) {
+          const ni = idx(x + dx, y + dy);
+          if (s.grid[ni] === BRICK && !s.burn[ni]) { score = Math.min(score, dist[i] + 1); }
+        }
+        for (const e of enemies) {
+          const ex = Math.round(e.x), ey = Math.round(e.y);
+          const d = Math.abs(ex - x) + Math.abs(ey - y);
+          if (d <= 2) score = Math.min(score, dist[i] + 3 + d);
+        }
       }
     }
     if (score < bestScore) { bestScore = score; target = i; }

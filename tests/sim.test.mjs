@@ -138,6 +138,21 @@ test('gun: action fires instead of bomb, 2 shots then back to bombs; shot kills,
   assert.equal(s.bombs.length, 1, 'back to bombs');
 });
 
+test('gun: one shot stops at the first player it hits; shots need a short pause between them', () => {
+  const s = emptyRound();
+  const p = s.players[0]; p.shots = 2; p.dir = 'right'; p.dx = 1; p.dy = 0;
+  s.players[1].x = 5; s.players[1].y = 1;
+  s.players[2].x = 7; s.players[2].y = 1;
+  s.players[3].x = 13; s.players[3].y = 11;
+  place(s, 0);
+  place(s, 0); // pressed again right away: ignored (cool-down)
+  assert.equal(p.shots, 1, 'second press too soon does not fire');
+  run(s, 30);
+  assert.equal(s.players[1].alive, false, 'first player hit');
+  assert.equal(s.players[2].alive, true, 'shot stopped at the first player');
+  assert.equal(s.bullets.length, 0);
+});
+
 test('gun shot detonates a bomb it hits and is stopped by pillars', () => {
   const s = emptyRound();
   const p = s.players[0]; p.shots = 1; p.dx = 1; p.dy = 0;

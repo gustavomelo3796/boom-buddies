@@ -7,7 +7,8 @@ import { CHARACTERS, SLOT_COLORS, drawCharacter, drawPortrait, pictureOutfits } 
 import { drawWorld, drawHud, drawHudSide, drawItem } from './render/draw.js';
 import { createInput, isTouch } from './input.js';
 import { viewSize, insets, applyRotation, setupFullscreen, setupIosTip } from './phone.js';
-import { unlockAudio, sfx } from './audio.js';
+import { setupKeyboard } from './keyboard.js';
+import { unlockAudio, sfx, music, isMuted, setMuted } from './audio.js';
 import { hostRoom, joinRoom } from './net.js';
 
 const $ = id => document.getElementById(id);
@@ -23,6 +24,7 @@ const saveProfile = () => localStorage.setItem('bb-profile', JSON.stringify(prof
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === id);
   current = id;
+  $('muteBtn').classList.toggle('in-game', id === 'game');
   input.setEnabled(id === 'game');
   updateRotate();
 }
@@ -532,6 +534,13 @@ addEventListener('orientationchange', () => setTimeout(() => { resizeGame(); upd
 resizeGame();
 setupFullscreen();
 setupIosTip($('iosTip'), $('iosTipClose'));
+setupKeyboard([$('nameInput'), $('codeInput')]);
+
+// sound on/off
+const muteBtn = $('muteBtn');
+const showMute = () => { muteBtn.textContent = isMuted() ? '🔇' : '🔊'; };
+muteBtn.onclick = e => { e.stopPropagation(); unlockAudio(); setMuted(!isMuted()); showMute(); };
+showMute();
 
 function enterGame() {
   show('game');
@@ -553,6 +562,10 @@ function frame(now) {
   }
   effects.waves = effects.waves.filter(f => f.t < 0.6);
   effects.puffs = effects.puffs.filter(f => f.t < f.life);
+
+  // music: calm in menus, upbeat in matches, faster in overtime
+  const ph = current === 'game' && view && view.snap ? view.snap.phase : null;
+  music(!ph ? 'menu' : ph === 'overtime' || ph === 'closing' ? 'fast' : 'game');
 
   if (current === 'game' && view && view.snap) {
     let snap = view.snap;

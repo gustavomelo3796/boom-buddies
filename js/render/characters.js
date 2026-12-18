@@ -709,14 +709,24 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
 
   // ---- work out the pose ----
   const lvl = opts.speed || 0, run = lvl >= 2;
-  let liftL = 0, liftR = 0, bob = 0, rot = 0, sx = 1, sy = 1, dx = 0, kick = 0, flash = 0, alpha = 1;
+  let liftL = 0, liftR = 0, swingL = 0, swingR = 0, bob = 0, rot = 0, sx = 1, sy = 1, dx = 0, kick = 0, flash = 0, alpha = 1;
   if (opts.moving) {
-    const ph = t * (12 + lvl * 2.5);
-    const step = h * (run ? 0.075 : 0.05);
-    liftL = Math.max(0, Math.sin(ph)) * step;
-    liftR = Math.max(0, -Math.sin(ph)) * step;
-    bob = Math.abs(Math.cos(ph)) * h * (run ? 0.035 : 0.022);
-    rot = side ? face * (run ? 0.16 : 0.08) + Math.sin(ph * 2) * 0.02 : Math.sin(ph) * (run ? 0.06 : 0.04);
+    // Steps follow the distance walked (2 steps per square), so feet never slide.
+    const ph = opts.walkDist != null ? opts.walkDist * Math.PI * 2 : t * (11 + lvl * 2.5);
+    const sn = Math.sin(ph), cs = Math.cos(ph);
+    if (side) { // legs swing forward/back from the hip, the front foot lifts a little
+      const amp = run ? 0.6 : 0.45;
+      swingL = sn * amp; swingR = -sn * amp;
+      liftL = Math.max(0, sn) * h * 0.025; liftR = Math.max(0, -sn) * h * 0.025;
+    } else { // facing up/down: knees lift in turn
+      const step = h * (run ? 0.08 : 0.06);
+      liftL = Math.max(0, sn) * step; liftR = Math.max(0, -sn) * step;
+      swingL = Math.max(0, sn) * 0.12; swingR = -Math.max(0, -sn) * 0.12;
+    }
+    // body: up at mid-step, down when a foot lands; leans into the walk and sways side to side
+    bob = Math.abs(cs) * h * (run ? 0.04 : 0.028);
+    sy = 1 - (1 - Math.abs(cs)) * 0.035; sx = 1 + (1 - Math.abs(cs)) * 0.02;
+    rot = side ? face * (run ? 0.14 : 0.07) : sn * (run ? 0.07 : 0.05);
   } else {
     const br = Math.sin(t * 2.5) * 0.015;
     sx = 1 - br; sy = 1 + br;
@@ -724,10 +734,10 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
   const act = opts.act;
   if (act && act[0] === 'place') { // crouch down to drop the bomb
     const c = Math.sin(Math.PI * (1 - act[1] / 14));
-    sy *= 1 - 0.2 * c; sx *= 1 + 0.1 * c; liftL = liftR = 0;
+    sy *= 1 - 0.2 * c; sx *= 1 + 0.1 * c; liftL = liftR = swingL = swingR = 0;
   } else if (act && act[0] === 'kick') { // swing a leg, lean back
     const c = Math.sin(Math.PI * (1 - act[1] / 18));
-    kick = c; rot -= (side ? face : 1) * 0.14 * c; liftL = liftR = 0;
+    kick = c; rot -= (side ? face : 1) * 0.14 * c; liftL = liftR = swingL = 0; swingR = 0;
   } else if (act && act[0] === 'shot') { // recoil
     const c = Math.pow(act[1] / 14, 2);
     const fx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
@@ -742,7 +752,7 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
     lie = ease((k - 0.18) / 0.3);
     rot = (side ? -face : 1) * lie * 1.45;
     alpha = k > 0.72 ? Math.max(0, 1 - (k - 0.72) / 0.28) : 1;
-    liftL = liftR = 0; sx = 1; sy = 1;
+    liftL = liftR = swingL = swingR = 0; sx = 1; sy = 1;
   }
 
   // ---- draw ----
@@ -760,14 +770,14 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
     const lx = -w / 2 + sx0 * sc, ly = top + legTop * sc;
     if (swing) { // pivot at the hip
       const px = lx + sw * sc / 2, py = ly;
-      ctx.save(); ctx.translate(px, py); ctx.rotate(-swing * 0.75); ctx.translate(-px, -py);
-      ctx.drawImage(pic.c, sx0, legTop, sw, legH, lx, ly - swing * h * 0.05, sw * sc, legH * sc);
+      ctx.save(); ctx.translate(px, py - lift); ctx.rotate(-swing); ctx.translate(-px, -py);
+      ctx.drawImage(pic.c, sx0, legTop, sw, legH, lx, ly, sw * sc, legH * sc);
       ctx.restore();
     } else ctx.drawImage(pic.c, sx0, legTop, sw, legH, lx, ly - lift, sw * sc, legH * sc);
   };
   // the kicking leg is the right-hand one in the picture (the front one in side views)
-  drawLeg(0, pic.split, liftL, 0);
-  drawLeg(pic.split, pic.w - pic.split, liftR, kick);
+  drawLeg(0, pic.split, liftL, swingL);
+  drawLeg(pic.split, pic.w - pic.split, liftR, kick ? kick * 0.75 : swingR);
   ctx.drawImage(pic.c, 0, 0, pic.w, pic.hip, -w / 2, top, w, pic.hip * sc);
   if (dir === 'up' && !hasView) { ctx.globalAlpha *= 0.18; ctx.drawImage(silhouette(pic.c, '#000'), -w / 2, top, w, h); }
   if (flash) { ctx.globalAlpha = flash * alpha; ctx.drawImage(pic.white, -w / 2, top, w, h); }

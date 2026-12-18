@@ -248,3 +248,22 @@ body { background: #2b6fd6; }
 
 html.compact .home-panel .ios-tip { grid-column: 2; font-size: 11px; } 
 
+
+/* ---------- sideways on-screen keyboard ---------- */
+.kb { position: absolute; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(18, 28, 70, .97); padding: 6px 6px calc(8px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.35); user-select: none; -webkit-user-select: none; touch-action: none; }
+.kb-head { display: flex; gap: 8px; align-items: baseline; justify-content: center; color: #cfe0ff; font-weight: 800; font-size: 14px; margin-bottom: 4px; }
+.kb-text { color: #fff; font-size: 20px; min-width: 120px; padding: 0 10px; background: rgba(255,255,255,.12); border-radius: 8px; text-align: left; }
+.kb-text::after { content: '|'; animation: blink 1s steps(2) infinite; opacity: .7; }
+@keyframes blink { 50% { opacity: 0; } }
+.kb-row { display: flex; justify-content: center; gap: 5px; margin: 4px 0; }
+.kb button { flex: 0 1 calc(8.5 * var(--vw, 1vw)); max-width: 64px; height: clamp(30px, calc(9 * var(--vh, 1vh)), 46px); border: 0; border-radius: 9px; background: #fff; color: #1d2b5c; font: inherit; font-weight: 800; font-size: 18px; box-shadow: 0 3px 0 #9fb2d8; padding: 0; }
+.kb button:active { transform: translateY(2px); box-shadow: 0 1px 0 #9fb2d8; }
+.kb button.wide { max-width: 84px; flex-basis: calc(11 * var(--vw, 1vw)); background: #c9d6f2; }
+.kb button.on { background: #ffd23f; }
+.kb button.space { max-width: 360px; flex-basis: 45%; }
+.kb button.done { max-width: 160px; flex-basis: 20%; background: #ff8a2a; color: #fff; box-shadow: 0 3px 0 #b84f0d; }
+
+/* ---------- sound on/off ---------- */
+.mute { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); z-index: 40; width: 40px; height: 40px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(20,28,64,.55); color: #fff; font-size: 18px; padding: 0; cursor: pointer; }
+.mute.in-game { top: auto; right: auto; bottom: 8px; left: 50%; margin-left: 24px; width: 34px; height: 34px; font-size: 15px; }
+html.rot .mute:not(.in-game) { top: 8px; right: 8px; }
