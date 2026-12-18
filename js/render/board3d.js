@@ -193,9 +193,10 @@ function build() {
   for (const k of Object.keys(ITEM_COLORS)) B.itemMat[k] = [lam({ color: ITEM_COLORS[k] }), new T.MeshBasicMaterial({ map: tex(256, 256, g => drawItemIcon(g, k, 0, 0, 256)), transparent: true })];
 
   // bomb parts
-  B.bombG = new T.SphereGeometry(0.36, 28, 20); B.bandG = new T.TorusGeometry(0.335, 0.035, 8, 28); B.capG = new T.CylinderGeometry(0.1, 0.12, 0.1, 14);
-  B.ropeG = new T.TubeGeometry(new T.QuadraticBezierCurve3(new T.Vector3(0, 0.36, 0), new T.Vector3(0.02, 0.6, 0), new T.Vector3(0.17, 0.6, 0)), 8, 0.03, 6);
-  B.gold = new T.MeshPhongMaterial({ color: '#ffc23a', shininess: 70 }); B.rope = lam({ color: '#e8d3a4' });
+  B.bombG = new T.SphereGeometry(0.39, 32, 24); B.capG = new T.CylinderGeometry(0.125, 0.145, 0.15, 18);
+  B.ropeG = new T.TubeGeometry(new T.QuadraticBezierCurve3(new T.Vector3(0, 0.44, 0), new T.Vector3(0, 0.66, 0), new T.Vector3(0.2, 0.68, 0)), 10, 0.04, 8);
+  B.metal = new T.MeshPhongMaterial({ color: '#8d94ad', shininess: 60 }); B.rope = lam({ color: '#f3dcaa' });
+  B.shineG = new T.CircleGeometry(1, 20); B.shineM = new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.9, depthWrite: false });
 
   buildBushes(lam); buildScenery(lam);
 
@@ -400,18 +401,23 @@ function updateBombs(snap, time) {
     seen.add(id);
     let b = B.bombs.get(id);
     if (!b) {
-      const grp = new T.Group(), mat = new T.MeshPhongMaterial({ color: '#2c3562', specular: '#cfe0ff', shininess: 90 });
-      const ball = new T.Mesh(B.bombG, mat), band = new T.Mesh(B.bandG, B.gold), cap = new T.Mesh(B.capG, B.gold), rope = new T.Mesh(B.ropeG, B.rope);
-      band.rotation.x = Math.PI / 2; band.position.y = 0.13; cap.position.y = 0.36;
-      const spark = new T.Sprite(new T.SpriteMaterial({ map: B.glow, color: '#ffc040', transparent: true, depthWrite: false, blending: T.AdditiveBlending })); spark.position.set(0.18, 0.6, 0);
-      for (const m of [ball, band, cap]) m.castShadow = true;
-      grp.add(ball, band, cap, rope, spark); scene.add(grp); b = { grp, mat, spark, t0: time }; B.bombs.set(id, b);
+      const grp = new T.Group(), tilt = new T.Group(), mat = new T.MeshPhongMaterial({ color: '#23263c', specular: '#8fa4e0', shininess: 45 });
+      const ball = new T.Mesh(B.bombG, mat), cap = new T.Mesh(B.capG, B.metal), rope = new T.Mesh(B.ropeG, B.rope), shine = new T.Mesh(B.shineG, B.shineM), dot = new T.Mesh(B.shineG, B.shineM);
+      cap.position.y = 0.41; tilt.rotation.set(-0.85, 0, -0.5); // cap and fuse stick out of the outline, up and to the right as the camera sees it
+      const spark = new T.Sprite(new T.SpriteMaterial({ map: B.glow, color: '#ffb020', transparent: true, depthWrite: false, blending: T.AdditiveBlending })); spark.position.set(0.21, 0.68, 0);
+      for (const [m, a, b2, w, h] of [[shine, -0.46, 0.42, 0.095, 0.06], [dot, -0.68, 0.1, 0.03, 0.03]]) { // painted highlights, on the side facing the camera
+        const up = [0, Math.cos(ELEV), -Math.sin(ELEV)], to = [0, Math.sin(ELEV), Math.cos(ELEV)], c = Math.sqrt(1 - a * a - b2 * b2);
+        m.position.set(a, up[1] * b2 + to[1] * c, up[2] * b2 + to[2] * c); m.lookAt(m.position.x * 2, m.position.y * 2, m.position.z * 2); m.rotateZ(0.7); m.position.multiplyScalar(0.396); m.scale.set(w, h, 1); m.renderOrder = 1;
+      }
+      for (const m of [ball, cap, rope]) m.castShadow = true;
+      tilt.add(cap, rope, spark);
+      grp.add(ball, tilt, shine, dot); scene.add(grp); b = { grp, mat, spark, t0: time }; B.bombs.set(id, b);
     }
     const k = fuse / FUSE, age = time - b.t0, last = Math.max(0, 1 - fuse / 24);
     const beat = Math.sin(time * (k < 0.3 ? 22 : 9)), land = age < 0.22 ? 1 + 0.25 * Math.sin(age / 0.22 * Math.PI * 2) * (1 - age / 0.22) : 1;
     const s = 1.04 + beat * 0.075 + last * 0.16;
-    b.grp.position.set(x, 0.36 * s, z); b.grp.scale.set(s / land, s * land, s / land);
-    b.mat.emissive.set(k < 0.3 && beat > 0 ? '#c81e10' : '#05070f');
+    b.grp.position.set(x, 0.39 * s, z + 0.06); b.grp.scale.set(s / land, s * land, s / land);
+    b.mat.emissive.set(k < 0.3 && beat > 0 ? '#c81e10' : '#000');
     b.spark.scale.setScalar(0.42 + Math.random() * 0.3);
   }
   for (const [id, b] of B.bombs) if (!seen.has(id)) { scene.remove(b.grp); b.mat.dispose(); b.spark.material.dispose(); B.bombs.delete(id); }
