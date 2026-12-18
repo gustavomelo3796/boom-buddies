@@ -1,0 +1,445 @@
+// Authoritative game simulation. Runs only on the room host (and in tests).
+import * as C from './constants.js';
+import { generateMap } from './map.js';
+import { nextRand } from './rng.js';
+
+const { W, H, FLOOR, WALL, BRICK, BLOCK } = C;
+const inB = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const idx = (x, y) => y * W + x;
+const dirName = (dx, dy) => (dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up');
+
+export function createRound({ arenaId, seed, players }) {
+  const map = generateMap(arenaId, seed);
+  const tileKind = new Array(W * H).fill(null);
+  const tileDir = new Array(W * H).fill(null);
+  const vents = [];
+  for (const sp of map.special) {
+    const i = idx(sp.x, sp.y);
+    tileKind[i] = sp.kind;
+    if (sp.dir) tileDir[i] = sp.dir;
+    if (sp.kind === 'vent') vents.push({ i, offset: sp.offset });
+  }
+  return {
+    tick: 0, phase: 'play', timer: C.ROUND_T, arenaId, rs: (seed ^ 0x9e3779b9) >>> 0,
+    grid: map.grid, hidden: map.hidden, items: new Array(W * H).fill(null),
+    flame: new Array(W * H).fill(0), burn: new Array(W * H).fill(0),
+    tileKind, tileDir, vents,
+    bombs: [], bullets: [], nextId: 1,
+    players: players.map(pl => {
+      const [x, y] = C.SPAWNS[pl.slot];
+      return {
+        slot: pl.slot, name: pl.name, char: pl.char, outfit: pl.outfit, isBot: !!pl.isBot,
+        x, y, dir: 'down', dx: 0, dy: 1, moving: false, alive: true, deadT: 0,
+        maxBombs: 1, range: C.START_RANGE, speed: 0, kick: false, shield: false, invuln: 0, shots: 0,
+        slide: null, jump: null, lastTile: idx(x, y), actK: null, actT: 0,
+      };
+    }),
+    closing: null, wave: { next: C.WAVE_EVERY, warn: 0, side: null },
+    ending: 0, winner: null, events: [],
+  };
+}
+
+const rand = s => nextRand(s);
+
+export function bombAt(s, x, y) {
+  return s.bombs.find(b => Math.round(b.x) === x && Math.round(b.y) === y);
+}
+
+function passableFor(s, p, tx, ty) {
+  if (!inB(tx, ty) || s.grid[idx(tx, ty)] !== FLOOR) return false;
+  const b = bombAt(s, tx, ty);
+  if (b && !(Math.abs(p.x - b.x) < 1 && Math.abs(p.y - b.y) < 1)) return false;
+  return true;
+}
+
+// Move along one axis. Returns true if the player moved.
+function tryAxis(s, p, dx, dy, speed) {
+  const cx = Math.round(p.x), cy = Math.round(p.y);
+  if (dx !== 0) {
+    const off = p.y - cy;
+    if (Math.abs(off) > 1e-6) {
+      if (!passableFor(s, p, cx + dx, cy)) return false;
+      p.y -= Math.sign(off) * Math.min(Math.abs(off), speed);
+      return true;
+    }
+    let nx = p.x + dx * speed;
+    const ahead = cx + dx;
+    if ((dx > 0 ? nx > cx : nx < cx) && !passableFor(s, p, ahead, cy)) {
+      if (Math.abs(p.x - cx) < 1e-6) { maybeKick(s, p, ahead, cy, dx, 0); return false; }
+      nx = cx;
+    }
+    p.x = nx; p.y = cy;
+    return true;
+  } else {
+    const off = p.x - cx;
+    if (Math.abs(off) > 1e-6) {
+      if (!passableFor(s, p, cx, cy + dy)) return false;
+      p.x -= Math.sign(off) * Math.min(Math.abs(off), speed);
+      return true;
+    }
+    let ny = p.y + dy * speed;
+    const ahead = cy + dy;
+    if ((dy > 0 ? ny > cy : ny < cy) && !passableFor(s, p, cx, ahead)) {
+      if (Math.abs(p.y - cy) < 1e-6) { maybeKick(s, p, cx, ahead, 0, dy); return false; }
+      ny = cy;
+    }
+    p.y = ny; p.x = cx;
+    return true;
+  }
+}
+
+function maybeKick(s, p, tx, ty, dx, dy) {
+  if (!p.kick) return;
+  const b = bombAt(s, tx, ty);
+  if (b && !b.vx && !b.vy) { b.vx = dx * C.KICK_SPEED; b.vy = dy * C.KICK_SPEED; b.conv = false; s.events.push({ k: 'kick' }); p.actK = 'kick'; p.actT = 18; }
+}
+
+function movePlayer(s, p, inDx, inDy) {
+  const speed = C.BASE_SPEED + p.speed * C.SPEED_STEP;
+  const here = idx(Math.round(p.x), Math.round(p.y));
+  let dx = inDx, dy = inDy;
+  const onIce = s.tileKind[here] === 'ice';
+  const centered = Math.abs(p.x - Math.round(p.x)) < 1e-6 && Math.abs(p.y - Math.round(p.y)) < 1e-6;
+  // Leaving the ice, keep sliding until the middle of the snow square.
+  if (!onIce && centered) p.slide = null;
+  if (p.slide) { dx = p.slide[0]; dy = p.slide[1]; }
+  p.moving = false;
+  if (dx || dy) {
+    // Try the newly pressed axis first so turning at corners feels natural.
+    const order = [];
+    if (dx && dy) {
+      if (p.dx !== 0) order.push([0, dy], [dx, 0]); else order.push([dx, 0], [0, dy]);
+    } else order.push([dx, dy]);
+    for (const [ax, ay] of order) {
+      p.dir = dirName(ax, ay); p.dx = ax; p.dy = ay;
+      if (tryAxis(s, p, ax, ay, speed)) { p.moving = true; break; }
+    }
+    const now = idx(Math.round(p.x), Math.round(p.y));
+    if (!p.moving) p.slide = null;
+    else if (s.tileKind[now] === 'ice' || p.slide) p.slide = [p.dx, p.dy];
+  }
+  // Conveyor belts drift the player without changing where they face.
+  const cur = idx(Math.round(p.x), Math.round(p.y));
+  if (s.tileKind[cur] === 'conveyor') {
+    const [cdx, cdy] = C.DIRS[s.tileDir[cur]];
+    tryAxis(s, p, cdx, cdy, C.CONVEYOR_SPEED);
+  }
+}
+
+function placeOrFire(s, p) {
+  const cx = Math.round(p.x), cy = Math.round(p.y);
+  if (p.shots > 0) {
+    p.shots--;
+    s.bullets.push({ id: s.nextId++, x: p.x + p.dx * 0.3, y: p.y + p.dy * 0.3, dx: p.dx, dy: p.dy, owner: p.slot });
+    s.events.push({ k: 'shot' });
+    p.actK = 'shot'; p.actT = 14;
+    return;
+  }
+  const active = s.bombs.filter(b => b.owner === p.slot).length;
+  if (active >= p.maxBombs || bombAt(s, cx, cy) || s.grid[idx(cx, cy)] !== FLOOR) return;
+  s.bombs.push({ id: s.nextId++, x: cx, y: cy, owner: p.slot, fuse: C.FUSE, range: p.range, vx: 0, vy: 0, conv: false });
+  s.events.push({ k: 'place' });
+  p.actK = 'place'; p.actT = 14;
+}
+
+export function applyItem(p, type) {
+  switch (type) {
+    case 'bomb': p.maxBombs++; break;
+    case 'fire': p.range++; break;
+    case 'speed': if (p.speed < C.MAX_SPEED_LVL) p.speed++; break;
+    case 'kick': p.kick = true; break;
+    case 'shield': if (!p.shield) p.shield = true; break;
+    case 'gun': if (p.shots === 0) p.shots = C.GUN_SHOTS; break;
+  }
+}
+
+function hit(s, p, unstoppable = false) {
+  if (!p.alive || p.jump) return;
+  if (!unstoppable) {
+    if (p.invuln > 0) return;
+    if (p.shield) { p.shield = false; p.invuln = C.INVULN_T; s.events.push({ k: 'shield', slot: p.slot }); return; }
+  }
+  p.alive = false; p.deadT = 0; p.moving = false;
+  s.events.push({ k: 'die', slot: p.slot });
+}
+
+function setFlame(s, i, queue) {
+  s.flame[i] = C.FLAME_T;
+  s.items[i] = null;
+  const x = i % W, y = (i / W) | 0;
+  const b = bombAt(s, x, y);
+  if (b && b.fuse > 0) { b.fuse = 0; queue.push(b); }
+}
+
+function explode(s, b, queue) {
+  const bx = Math.round(b.x), by = Math.round(b.y);
+  s.bombs.splice(s.bombs.indexOf(b), 1);
+  setFlame(s, idx(bx, by), queue);
+  for (const [dx, dy] of Object.values(C.DIRS)) {
+    for (let r = 1; r <= b.range; r++) {
+      const x = bx + dx * r, y = by + dy * r;
+      if (!inB(x, y)) break;
+      const i = idx(x, y), g = s.grid[i];
+      if (g === WALL || g === BLOCK) break;
+      if (g === BRICK) {
+        if (s.burn[i] === 0) s.burn[i] = C.FLAME_T;
+        break;
+      }
+      setFlame(s, i, queue);
+    }
+  }
+}
+
+function runExplosions(s) {
+  const queue = s.bombs.filter(b => b.fuse <= 0);
+  let booms = 0;
+  while (queue.length) {
+    const b = queue.shift();
+    if (!s.bombs.includes(b)) continue;
+    explode(s, b, queue);
+    booms++;
+  }
+  if (booms) s.events.push({ k: 'boom', n: booms });
+}
+
+function bombFree(s, b, tx, ty) {
+  if (!inB(tx, ty) || s.grid[idx(tx, ty)] !== FLOOR) return false;
+  if (s.bombs.some(o => o !== b && Math.round(o.x) === tx && Math.round(o.y) === ty)) return false;
+  if (s.players.some(p => p.alive && !p.jump && Math.round(p.x) === tx && Math.round(p.y) === ty)) return false;
+  return true;
+}
+
+function moveBombs(s) {
+  for (const b of s.bombs) {
+    const cx = Math.round(b.x), cy = Math.round(b.y);
+    const atCenter = Math.abs(b.x - cx) < 1e-6 && Math.abs(b.y - cy) < 1e-6;
+    if (atCenter) {
+      const kind = s.tileKind[idx(cx, cy)];
+      if (!b.vx && !b.vy && kind === 'conveyor') {
+        const [dx, dy] = C.DIRS[s.tileDir[idx(cx, cy)]];
+        b.vx = dx * C.CONVEYOR_SPEED; b.vy = dy * C.CONVEYOR_SPEED; b.conv = true;
+      } else if (b.conv && kind !== 'conveyor') { b.vx = 0; b.vy = 0; b.conv = false; }
+      if (b.vx || b.vy) {
+        if (!bombFree(s, b, cx + Math.sign(b.vx), cy + Math.sign(b.vy))) { b.vx = 0; b.vy = 0; b.conv = false; continue; }
+      } else continue;
+    }
+    const tx = Math.round(b.x) + Math.sign(b.vx) * (atCenter ? 1 : 0);
+    const ty = Math.round(b.y) + Math.sign(b.vy) * (atCenter ? 1 : 0);
+    const targetX = atCenter ? tx : (b.vx > 0 ? Math.ceil(b.x) : b.vx < 0 ? Math.floor(b.x) : b.x);
+    const targetY = atCenter ? ty : (b.vy > 0 ? Math.ceil(b.y) : b.vy < 0 ? Math.floor(b.y) : b.y);
+    b.x += b.vx; b.y += b.vy;
+    if ((b.vx > 0 && b.x >= targetX) || (b.vx < 0 && b.x <= targetX)) b.x = targetX;
+    if ((b.vy > 0 && b.y >= targetY) || (b.vy < 0 && b.y <= targetY)) b.y = targetY;
+  }
+}
+
+function moveBullets(s) {
+  const queue = [];
+  for (const u of [...s.bullets]) {
+    let gone = false;
+    for (let k = 0; k < 4 && !gone; k++) {
+      u.x += u.dx * C.BULLET_SPEED / 4; u.y += u.dy * C.BULLET_SPEED / 4;
+      const tx = Math.round(u.x), ty = Math.round(u.y);
+      if (!inB(tx, ty)) { gone = true; break; }
+      const i = idx(tx, ty), g = s.grid[i];
+      if (g === WALL || g === BLOCK) { gone = true; break; }
+      if (g === BRICK) { if (s.burn[i] === 0) s.burn[i] = 1; gone = true; s.events.push({ k: 'crack' }); break; }
+      const b = bombAt(s, tx, ty);
+      if (b) { b.fuse = 0; queue.push(b); gone = true; break; }
+      for (const p of s.players) {
+        if (p.slot === u.owner || !p.alive || p.jump) continue;
+        if (Math.abs(p.x - u.x) < 0.45 && Math.abs(p.y - u.y) < 0.45) { hit(s, p); gone = true; break; }
+      }
+    }
+    if (gone) s.bullets.splice(s.bullets.indexOf(u), 1);
+  }
+}
+
+function spiralOrder() {
+  const out = [];
+  let x0 = 1, y0 = 1, x1 = W - 2, y1 = H - 2;
+  while (x0 <= x1 && y0 <= y1) {
+    for (let x = x0; x <= x1; x++) out.push(idx(x, y0));
+    for (let y = y0 + 1; y <= y1; y++) out.push(idx(x1, y));
+    if (y1 > y0) for (let x = x1 - 1; x >= x0; x--) out.push(idx(x, y1));
+    if (x1 > x0) for (let y = y1 - 1; y > y0; y--) out.push(idx(x0, y));
+    x0++; y0++; x1--; y1--;
+  }
+  return out;
+}
+
+function nextClosing(s) {
+  const c = s.closing;
+  while (c.i < c.order.length && s.grid[c.order[c.i]] === WALL) c.i++;
+  return c.i < c.order.length ? c.order[c.i] : -1;
+}
+
+function dropBlock(s) {
+  const i = nextClosing(s);
+  if (i < 0) return;
+  s.closing.i++;
+  s.grid[i] = BLOCK; s.items[i] = null; s.hidden[i] = null; s.burn[i] = 0; s.flame[i] = 0;
+  const x = i % W, y = (i / W) | 0;
+  s.bombs = s.bombs.filter(b => !(Math.round(b.x) === x && Math.round(b.y) === y));
+  for (const p of s.players) if (p.alive && Math.round(p.x) === x && Math.round(p.y) === y) hit(s, p, true);
+  s.events.push({ k: 'thud' });
+}
+
+function updateWave(s) {
+  const w = s.wave;
+  if (w.warn > 0) {
+    if (--w.warn === 0) {
+      const [dx, dy, line] = { top: [0, 1, 1], bottom: [0, -1, H - 2], left: [1, 0, 1], right: [-1, 0, W - 2] }[w.side];
+      const onLine = (x, y) => (dy ? y === line : x === line);
+      for (const p of s.players) {
+        if (!p.alive || p.jump) continue;
+        const cx = Math.round(p.x), cy = Math.round(p.y);
+        if (onLine(cx, cy) && passableFor(s, p, cx + dx, cy + dy) && !bombAt(s, cx + dx, cy + dy)) { p.x = cx + dx; p.y = cy + dy; p.slide = null; }
+      }
+      for (const b of s.bombs) {
+        const cx = Math.round(b.x), cy = Math.round(b.y);
+        if (onLine(cx, cy) && bombFree(s, b, cx + dx, cy + dy)) { b.x = cx + dx; b.y = cy + dy; b.vx = b.vy = 0; }
+      }
+      s.events.push({ k: 'wave', side: w.side });
+      w.next = C.WAVE_EVERY;
+    }
+  } else if (--w.next <= 0) {
+    w.side = ['top', 'bottom', 'left', 'right'][Math.floor(rand(s) * 4)];
+    w.warn = C.WAVE_WARN;
+  }
+}
+
+export function ventGlowing(tick, offset) {
+  const t = (tick + offset) % C.VENT_CYCLE;
+  return t >= C.VENT_CYCLE - C.VENT_WARN;
+}
+
+function updateVents(s, queue) {
+  for (const v of s.vents) {
+    if ((s.tick + v.offset) % C.VENT_CYCLE !== 0) continue;
+    const x = v.i % W, y = (v.i / W) | 0;
+    if (s.grid[v.i] !== FLOOR) continue;
+    setFlame(s, v.i, queue);
+    for (const [dx, dy] of Object.values(C.DIRS)) {
+      const nx = x + dx, ny = y + dy;
+      if (inB(nx, ny) && s.grid[idx(nx, ny)] === FLOOR) setFlame(s, idx(nx, ny), queue);
+    }
+    s.events.push({ k: 'vent' });
+  }
+}
+
+function checkJelly(s, p) {
+  const cx = Math.round(p.x), cy = Math.round(p.y), here = idx(cx, cy);
+  const entered = here !== p.lastTile;
+  p.lastTile = here;
+  if (!entered || s.tileKind[here] !== 'jelly') return;
+  const tx = cx + p.dx * 2, ty = cy + p.dy * 2;
+  if (!inB(tx, ty) || s.grid[idx(tx, ty)] !== FLOOR || bombAt(s, tx, ty)) return;
+  p.jump = { fx: cx, fy: cy, tx, ty, t: 0 };
+  p.slide = null;
+  s.events.push({ k: 'bounce' });
+}
+
+/**
+ * Advance one tick. inputs: { [slot]: { dx, dy, act } } where act is true on the tick the button was pressed.
+ */
+export function step(s, inputs = {}) {
+  s.events = [];
+  if (s.phase === 'over') return;
+  s.tick++;
+
+  // Clock
+  if (s.phase === 'play') {
+    if (--s.timer <= 0) { s.phase = 'overtime'; s.timer = C.OVERTIME_T; s.events.push({ k: 'overtime' }); }
+  } else if (s.phase === 'overtime') {
+    if (--s.timer <= 0) { s.phase = 'closing'; s.timer = 0; s.closing = { order: spiralOrder(), i: 0 }; s.events.push({ k: 'closing' }); }
+  } else if (s.phase === 'closing') {
+    if (s.tick % C.CLOSE_EVERY === 0) dropBlock(s);
+  }
+
+  // Players
+  for (const p of s.players) {
+    if (!p.alive) { p.deadT++; continue; }
+    if (p.invuln > 0) p.invuln--;
+    if (p.actT > 0 && --p.actT === 0) p.actK = null;
+    if (p.jump) {
+      p.jump.t++;
+      const k = p.jump.t / C.JUMP_T;
+      p.x = p.jump.fx + (p.jump.tx - p.jump.fx) * Math.min(1, k);
+      p.y = p.jump.fy + (p.jump.ty - p.jump.fy) * Math.min(1, k);
+      if (p.jump.t >= C.JUMP_T) { p.x = p.jump.tx; p.y = p.jump.ty; p.lastTile = idx(p.x, p.y); p.jump = null; }
+      continue;
+    }
+    const inp = inputs[p.slot] || { dx: 0, dy: 0, act: false };
+    if (inp.act) placeOrFire(s, p);
+    movePlayer(s, p, inp.dx | 0, inp.dy | 0);
+    checkJelly(s, p);
+    const i = idx(Math.round(p.x), Math.round(p.y));
+    if (s.items[i]) { applyItem(p, s.items[i]); s.events.push({ k: 'pickup', item: s.items[i], slot: p.slot }); s.items[i] = null; }
+  }
+
+  // Bullets, then bombs
+  moveBullets(s);
+  moveBombs(s);
+  for (const b of s.bombs) b.fuse--;
+  const ventQueue = [];
+  if (s.vents.length) updateVents(s, ventQueue);
+  for (const b of ventQueue) b.fuse = 0;
+  runExplosions(s);
+
+  // Flames and burning bricks
+  for (let i = 0; i < W * H; i++) {
+    if (s.flame[i] > 0) s.flame[i]--;
+    if (s.burn[i] > 0 && --s.burn[i] === 0) {
+      s.grid[i] = FLOOR; s.items[i] = s.hidden[i]; s.hidden[i] = null;
+    }
+  }
+
+  if (s.arenaId === 'beach') updateWave(s);
+
+  // Damage from flames
+  for (const p of s.players) {
+    if (p.alive && s.flame[idx(Math.round(p.x), Math.round(p.y))] > 0) hit(s, p);
+  }
+
+  // Round end
+  if (s.players.length >= 2) {
+    const alive = s.players.filter(p => p.alive);
+    if (alive.length <= 1 && !s.ending) s.ending = C.GRACE_T;
+  } else if (s.players.every(p => !p.alive) && !s.ending) s.ending = C.GRACE_T;
+  if (s.ending && --s.ending === 0) {
+    const alive = s.players.filter(p => p.alive);
+    s.winner = alive.length === 1 ? alive[0].slot : -1;
+    s.phase = 'over';
+    s.events.push({ k: 'roundover', winner: s.winner });
+  }
+}
+
+export function closingNext(s) {
+  return s.closing ? nextClosing(s) : -1;
+}
+
+/** Compact, JSON-friendly view of the state for rendering / network. */
+export function snapshot(s) {
+  const r2 = v => Math.round(v * 100) / 100;
+  const items = [], flames = [], burns = [];
+  for (let i = 0; i < W * H; i++) {
+    if (s.items[i]) items.push([i, s.items[i]]);
+    if (s.flame[i]) flames.push(i);
+    if (s.burn[i]) burns.push(i);
+  }
+  return {
+    tick: s.tick, phase: s.phase, timer: s.timer, arenaId: s.arenaId,
+    grid: s.grid.join(''), items, flames, burns,
+    bombs: s.bombs.map(b => [b.id, r2(b.x), r2(b.y), b.fuse, b.owner]),
+    bullets: s.bullets.map(u => [u.id, r2(u.x), r2(u.y), u.dx, u.dy]),
+    players: s.players.map(p => ({
+      slot: p.slot, name: p.name, char: p.char, outfit: p.outfit, x: r2(p.x), y: r2(p.y), dir: p.dir,
+      moving: p.moving, alive: p.alive, deadT: p.deadT, shield: p.shield, invuln: p.invuln, shots: p.shots,
+      maxBombs: p.maxBombs, range: p.range, speed: p.speed, kick: p.kick, jump: p.jump ? p.jump.t / C.JUMP_T : 0,
+      act: p.actK ? [p.actK, p.actT] : null,
+    })),
+    closeNext: closingNext(s), wave: s.wave.warn ? s.wave.side : null,
+    ending: s.ending, winner: s.winner,
+  };
+}

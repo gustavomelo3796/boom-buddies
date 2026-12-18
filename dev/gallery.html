@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><body style="margin:0;background:#8ec5e8">
+<canvas id="c" width="1600" height="1700" style="width:100%"></canvas>
+<script type="module">
+import { CHARACTERS, drawCharacter } from '../js/render/characters.js';
+const ctx = document.getElementById('c').getContext('2d');
+const dirs = ['down','down','down','down','down','down','down','down'];
+CHARACTERS.forEach((ch, ci) => {
+  for (let k = 0; k < 8; k++) drawCharacter(ctx, ci, k, 100 + k * 190, 190 + ci * 205, 130, 'down', 1);
+});
+const q = new URLSearchParams(location.search);
+if (q.get('dirs')) { ctx.clearRect(0,0,1600,1700); CHARACTERS.forEach((ch, ci) => ['down','up','left','right'].forEach((d,k) => drawCharacter(ctx, ci, 0, 100 + k*190, 190 + ci*205, 130, d, 1, {moving: k>1}))); }
+</script></body></html>

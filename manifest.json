@@ -1,0 +1,10 @@
+{
+  "name": "Boom Buddies",
+  "short_name": "Boom Buddies",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#2b6fd6",
+  "theme_color": "#2b5bd7",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

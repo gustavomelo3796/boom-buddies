@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2b5bd7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Boom Buddies</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+  <!-- HOME -->
+  <section id="home" class="screen active">
+    <div class="panel home-panel">
+      <h1 class="logo"><span>BOOM</span><span>BUDDIES</span></h1>
+      <canvas id="homeCrew" width="640" height="170"></canvas>
+      <label class="field">Your name
+        <input id="nameInput" maxlength="12" autocomplete="off" placeholder="Type your name">
+      </label>
+      <div class="row">
+        <button id="createBtn" class="btn orange">Create Room</button>
+        <button id="joinShowBtn" class="btn blue">Join Room</button>
+      </div>
+      <div id="joinBox" class="join-box hidden">
+        <input id="codeInput" maxlength="4" autocomplete="off" placeholder="CODE" class="code-input">
+        <button id="joinBtn" class="btn orange">Join</button>
+      </div>
+      <button id="soloBtn" class="btn ghost">Practice vs 3 bots</button>
+      <p id="homeMsg" class="msg"></p>
+    </div>
+  </section>
+
+  <!-- LOBBY -->
+  <section id="lobby" class="screen">
+    <div class="panel lobby-panel">
+      <div class="ribbon">GAME ROOM</div>
+      <div class="code-row">
+        <div class="code-box"><small>ROOM CODE</small><b id="roomCode">----</b></div>
+        <button id="shareBtn" class="btn blue small">Share link</button>
+      </div>
+      <div id="seats" class="seats"></div>
+      <div id="settings" class="settings">
+        <div class="set-row"><span>BOTS</span><div class="opts" id="optBots"></div></div>
+        <div class="set-row"><span>MATCH</span><div class="opts" id="optRounds"></div></div>
+        <div class="set-row"><span>ARENA</span><div class="opts arenas" id="optArena"></div></div>
+        <p class="hint" id="arenaHint"></p>
+      </div>
+      <div class="row bottom">
+        <button id="leaveBtn" class="btn grey">Leave</button>
+        <button id="charBtn" class="btn blue">Character</button>
+        <button id="readyBtn" class="btn orange">Ready</button>
+        <button id="startBtn" class="btn orange">Start!</button>
+      </div>
+      <p id="lobbyMsg" class="msg"></p>
+    </div>
+  </section>
+
+  <!-- CHARACTER SELECT -->
+  <section id="chars" class="screen">
+    <div class="panel chars-panel">
+      <div class="ribbon">Dress up your character!</div>
+      <div id="charRow" class="char-row"></div>
+      <div class="char-main">
+        <div class="preview-col">
+          <canvas id="preview" width="260" height="300"></canvas>
+          <div class="char-title"><b id="charName"></b><small id="charRole"></small><small id="outfitName"></small></div>
+        </div>
+        <div id="outfitGrid" class="outfit-grid"></div>
+      </div>
+      <div class="row bottom">
+        <button id="charDone" class="btn orange">Done</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="game" class="screen">
+    <canvas id="view"></canvas>
+    <div id="touch" class="touch hidden">
+      <div id="stick" class="stick"><div id="knob" class="knob"></div></div>
+      <button id="actBtn" class="act"><span id="actIcon">💣</span><small id="actShots"></small></button>
+    </div>
+    <div id="banner" class="banner hidden"></div>
+    <div id="resultBox" class="result hidden">
+      <div class="panel result-panel">
+        <div class="ribbon" id="resultTitle">ROUND OVER</div>
+        <canvas id="resultArt" width="300" height="200"></canvas>
+        <p id="resultText"></p>
+        <div class="row">
+          <button id="againBtn" class="btn orange hidden">Play Again</button>
+          <button id="homeBtn" class="btn grey hidden">Home</button>
+        </div>
+      </div>
+    </div>
+    <button id="quitBtn" class="quit" title="Leave">✕</button>
+  </section>
+
+  <div id="rotate" class="rotate hidden"><div>📱↻<p>Turn your phone sideways to play</p></div></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
