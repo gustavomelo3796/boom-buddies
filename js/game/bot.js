@@ -1,4 +1,4 @@
-// One standard bot: stays out of danger, breaks bricks, grabs power-ups, hunts players.
+// Bots: stay out of danger, break bricks, grab power-ups, hunt players. Three levels, see LEVELS.
 import * as C from './constants.js';
 import { bombAt, inWave, speedOf } from './sim.js';
 
@@ -133,6 +133,12 @@ function rnd(a, b, c) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+// Better mixed, for small chances asked again every tick (rnd is too uneven for that).
+function luck(a, b, c) {
+  let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b * 31 + c + 7, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 // Each bot has its own personality: how keen it is to bomb, to chase, and to pick up items.
 const PERSONALITY = [
   { bomb: 0.35, chase: 1.0, greed: 6, react: 45 },
@@ -140,16 +146,27 @@ const PERSONALITY = [
   { bomb: 0.5, chase: 1.4, greed: 4, react: 70 },
   { bomb: 0.28, chase: 0.8, greed: 7, react: 52 },
 ];
+/** How good the bots are. 'extreme' plays at full strength; the others are the same bot with human weaknesses.
+ *  late: extra ticks before it notices someone's bomb. bomb, chase, greed: multiply its personality. bombs: most it puts down at once.
+ *  traps: attacks the moment someone can't get away. aim: chance per tick to fire when someone is in line.
+ *  polite: doesn't bomb a brick while a player stands in the way of the blast.
+ *  idle: how often it stops to think. calm: ticks at the start without attacking anyone. */
+export const LEVELS = {
+  normal: { late: 62, bomb: 0.05, chase: 0.1, greed: 0.2, bombs: 1, traps: false, aim: 0.02, idle: 0.5, calm: 30 * C.TPS, polite: true },
+  hard: { late: 35, bomb: 0.15, chase: 0.35, greed: 0.6, bombs: 2, traps: false, aim: 0.08, idle: 0.2, calm: 10 * C.TPS },
+  extreme: { late: 0, bomb: 1, chase: 1, greed: 1, bombs: Infinity, traps: true, aim: 1, idle: 0, calm: 0 },
+};
 // Memory per round: each bot's current plans (where it is fleeing or roaming to, when it may attack again).
 const memo = new WeakMap();
 
-export function botInput(s, slot) {
+export function botInput(s, slot, level = 'extreme') {
   const p = s.players.find(q => q.slot === slot);
   const none = { dx: 0, dy: 0, act: false };
   if (!p || !p.alive || p.jump) return none;
   const cx = Math.round(p.x), cy = Math.round(p.y), me = idx(cx, cy);
   const perTile = Math.ceil(1 / speedOf(p));
-  const me_ = PERSONALITY[slot % 4];
+  const lv = LEVELS[level] || LEVELS.extreme, pe = PERSONALITY[slot % 4];
+  const me_ = { bomb: pe.bomb * lv.bomb, chase: pe.chase * lv.chase, greed: pe.greed * lv.greed, react: pe.react + lv.late }, maxBombs = Math.min(p.maxBombs, lv.bombs), calm = s.tick < lv.calm;
   // Like a person, a bot needs a moment to notice a bomb someone else just put down.
   const danger = dangerMap(s, null, b => b.owner !== slot && C.FUSE - b.fuse < me_.react);
   const enemies = s.players.filter(q => q.alive && q.slot !== slot);
@@ -192,11 +209,11 @@ export function botInput(s, slot) {
 
   // 2. Shoot a player in a clear straight line.
   if (p.shots > 0) {
-    for (const e of enemies) {
+    if (!calm) for (const e of enemies) {
       const ex = Math.round(e.x), ey = Math.round(e.y);
       if ((ex === cx || ey === cy) && Math.abs(ex - cx) + Math.abs(ey - cy) <= 8 && clearLine(s, cx, cy, ex, ey)) {
         const dx = Math.sign(ex - cx), dy = Math.sign(ey - cy);
-        if (p.dx === dx && p.dy === dy) return { dx: 0, dy: 0, act: p.gunCd === 0 };
+        if (p.dx === dx && p.dy === dy) return { dx: 0, dy: 0, act: p.gunCd === 0 && (lv.aim >= 1 || luck(s.tick, slot, 9) < lv.aim) };
         return { dx, dy, act: false };
       }
     }
@@ -219,8 +236,9 @@ export function botInput(s, slot) {
 
   // 3. Drop a bomb next to a brick or a player, only with a way out.
   const myBombs = s.bombs.filter(b => b.owner === slot).length;
+  let leave = false; // a polite bot looks for another brick when someone stands in the way here
   const centred = Math.abs(p.x - cx) < 0.15 && Math.abs(p.y - cy) < 0.15;
-  if (p.shots === 0 && myBombs < p.maxBombs && centred && !bombAt(s, cx, cy)) {
+  if (p.shots === 0 && myBombs < maxBombs && centred && !bombAt(s, cx, cy)) {
     let worth = false;
     for (const [dx, dy] of D4) if (s.grid[idx(cx + dx, cy + dy)] === BRICK && !s.burn[idx(cx + dx, cy + dy)]) worth = true;
     // A player in reach of the blast (but not on this very square, or both would just keep bombing each other).
@@ -229,8 +247,9 @@ export function botInput(s, slot) {
       return d > 0 && d <= p.range && (ex === cx || ey === cy) && clearLine(s, cx, cy, ex, ey);
     };
     const aim = spots.filter(inReach);
-    const attack = aim.length > 0 && (s.tick + slot) % 6 === 0;
-    if ((worth && rnd(s.tick, slot, 3) < me_.bomb) || attack) {
+    leave = !!lv.polite && worth && aim.length > 0;
+    const attack = !calm && aim.length > 0 && (s.tick + slot) % 6 === 0;
+    if ((worth && !(lv.polite && aim.length) && (lv.bomb < 1 ? luck : rnd)(s.tick, slot, 3) < me_.bomb) || attack) {
       const d2 = dangerMap(s, { x: cx, y: cy, range: p.range, t: C.FUSE });
       const canEscape = (x, y, pt) => {
         const { dist } = bfs(s, x, y, d2, pt, false);
@@ -238,7 +257,7 @@ export function botInput(s, slot) {
         return false;
       };
       // Attack when the timing is right, or at once if it would trap someone.
-      const go = worth || s.tick >= mem.nextAttack || aim.some(([ex, ey]) => !canEscape(ex, ey, perTile));
+      const go = (worth && !lv.polite) || (worth && !aim.length) || s.tick >= mem.nextAttack || lv.traps && aim.some(([ex, ey]) => !canEscape(ex, ey, perTile));
       if (go && canEscape(cx, cy, perTile)) {
         if (aim.length) mem.nextAttack = s.tick + Math.round((25 + rnd(s.tick, slot, 5) * 80) / me_.chase);
         return { dx: 0, dy: 0, act: true };
@@ -246,7 +265,9 @@ export function botInput(s, slot) {
     }
   }
 
-  if (waiting) return { ...stepToward(p, me), act: false };
+  // Easier bots stop now and then, as if thinking.
+  const beat = (s.tick / 45) | 0;
+  if (waiting || (s.phase !== 'closing' && luck(beat, slot, 11) < lv.idle)) return { ...stepToward(p, me), act: false };
 
   // 4. Walk somewhere useful, staying out of future blasts.
   const { dist, prev } = bfs(s, cx, cy, danger, perTile, true);
@@ -262,10 +283,10 @@ export function botInput(s, slot) {
     }
     mem.roam = best; mem.roamUntil = s.tick + 300;
   }
-  const ready = s.tick >= mem.nextAttack && myBombs < p.maxBombs;
+  const ready = !calm && s.tick >= mem.nextAttack && myBombs < maxBombs;
   let target = -1, bestScore = Infinity;
   for (let i = 0; i < W * H; i++) {
-    if (dist[i] < 0) continue;
+    if (dist[i] < 0 || (leave && i === me)) continue;
     const x = i % W, y = (i / W) | 0;
     let score = i === mem.roam ? dist[i] * 0.5 + 6 : Infinity;
     if (s.items[i]) score = Math.min(score, dist[i] - me_.greed);

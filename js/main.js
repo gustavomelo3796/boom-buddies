@@ -2,9 +2,9 @@
 import * as C from './game/constants.js';
 import { ARENAS, getArena } from './game/arenas.js';
 import { createRound, step, snapshot } from './game/sim.js';
-import { botInput } from './game/bot.js';
+import { botInput, LEVELS } from './game/bot.js';
 import { CHARACTERS, SLOT_COLORS, drawCharacter, drawPortrait, pictureOutfits } from './render/characters.js';
-import { drawWorld, drawHud, drawHudSide, drawItem } from './render/draw.js';
+import { drawWorld, drawHud, drawHudPhone, drawItem } from './render/draw.js';
 import { init3D, warm3D, has3D, is3D, render3D, fit3D, debug3D } from './render/board3d.js';
 import { createInput, isTouch } from './input.js';
 import { viewSize, insets, applyRotation, setupFullscreen, setupIosTip } from './phone.js';
@@ -63,7 +63,8 @@ const remoteIn = {};    // host: slot -> { dx, dy, ax, ay, p, lastP, q: number o
 const effects = { waves: [], puffs: [], hits: [] };
 let guestView = null;   // guest: instant own movement, even movement for everyone else
 
-const defaultSettings = () => ({ bots: true, rounds: 3, arena: 'random' });
+const LEVEL_NAMES = { normal: 'Normal', hard: 'Hard', extreme: 'Extreme' };
+const defaultSettings = () => ({ bots: true, level: LEVELS[profile.level] ? profile.level : 'normal', rounds: 3, arena: 'random' });
 
 // ---------- HOME ----------
 $('nameInput').value = profile.name;
@@ -218,7 +219,7 @@ function renderLobby() {
       drawCharacter(ctx, s.char, s.outfit, 40, 86, 62, 'down', 1);
     } else {
       d.innerHTML = lobby.settings.bots
-        ? `${tag}<img class="bot-img" src="assets/art/ui/bot.png" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'bot-emoji',textContent:'🤖'}))"><div class="st">Bot</div>`
+        ? `${tag}<img class="bot-img" src="assets/art/ui/bot.png" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'bot-emoji',textContent:'🤖'}))"><div class="st">${LEVEL_NAMES[lobby.settings.level] || ''} bot</div>`
         : `${tag}<div class="bot-emoji">➕</div><div class="st">Empty seat</div>`;
     }
     seatsEl.appendChild(d);
@@ -236,7 +237,7 @@ function renderLobby() {
     }
   };
   const st = lobby.settings;
-  opt($('optBots'), [[true, 'Fill with bots'], [false, 'No bots']], st.bots, v => { st.bots = v; });
+  opt($('optBots'), [['', 'None'], ['normal', 'Normal'], ['hard', 'Hard'], ['extreme', 'Extreme']], st.bots ? st.level : '', v => { st.bots = !!v; if (v) { st.level = profile.level = v; saveProfile(); } });
   opt($('optRounds'), [[3, 'Best of 3'], [5, 'Best of 5']], st.rounds, v => { st.rounds = v; });
   opt($('optArena'), [['random', 'Random', 'assets/art/ui/bg.jpg'], ...ARENAS.map(a => [a.id, a.name, `assets/art/${a.id}/bg.jpg`])], st.arena, v => { st.arena = v; });
   $('arenaHint').textContent = st.arena === 'random' ? 'A different arena every round!' : `${getArena(st.arena).name}: ${getArena(st.arena).mechanic}`;
@@ -250,7 +251,7 @@ function renderLobby() {
     const total = st.bots ? 4 : humans.length;
     const allReady = humans.every(s => s.ready || s.host);
     $('startBtn').disabled = !(allReady && total >= 2);
-    $('lobbyMsg').textContent = total < 2 ? 'Turn on bots or wait for someone to join.' : !allReady ? 'Waiting for everyone to be ready…' : offline ? 'Practice mode: you vs 3 bots.' : 'Share the code with your family!';
+    $('lobbyMsg').textContent = total < 2 ? 'Turn on bots or wait for someone to join.' : !allReady ? 'Waiting for everyone to be ready…' : offline ? `Practice mode: you vs 3 ${LEVEL_NAMES[st.level]} bots.` : 'Share the code with your family!';
   } else {
     $('lobbyMsg').textContent = me && me.ready ? 'Waiting for the host to start…' : 'Pick your character, then press Ready.';
   }
@@ -432,7 +433,7 @@ function hostTick() {
   } else if (s.phase !== 'over') {
     const inputs = {};
     for (const p of s.players) {
-      if (p.isBot) inputs[p.slot] = botInput(s, p.slot);
+      if (p.isBot) inputs[p.slot] = botInput(s, p.slot, lobby.settings.level);
       else if (p.slot === mySlot) {
         const act = input.state.presses > localLastPress; localLastPress = input.state.presses;
         inputs[p.slot] = { ...input.state, act };
@@ -547,14 +548,14 @@ function resizeGame() {
   ({ w: gw, h: gh } = viewSize());
   gctx = canvasFit(gameCanvas, gw, gh);
   safe = insets();
-  // Phones held sideways: arena uses the full height, player cards and controls go in the side columns.
+  // Phones held sideways: slim player cards along the top, controls in the side columns, camera close to your character.
   phoneLayout = isTouch() && gw / gh > 1.4 && gh < 600;
   sizeControls();
 }
 const hudTop = () => Math.round(Math.max(40, Math.min(64, gh * 0.1)));
-// Where the 3D board sits: all the height on phones (leaving room for thumbs), below the top bar elsewhere.
+// Where the 3D board sits: below the cards on phones (leaving room for thumbs), below the top bar elsewhere.
 function boardRect() {
-  if (phoneLayout) { const m = Math.max(104, safe.left, safe.right); return { x: m, y: 3, w: gw - m * 2, h: gh - 6 }; }
+  if (phoneLayout) { const m = Math.max(104, safe.left, safe.right); return { x: m, y: 46, w: gw - m * 2, h: gh - 50 }; }
   const top = hudTop() + 8; return { x: 8, y: top, w: gw - 16, h: gh - top - 8 };
 }
 // The screen, the arena on it, and the usual places of the joystick and the action button: in the side columns on phones.
@@ -575,7 +576,7 @@ function controlLayout() {
 function sizeControls() {
   if (!isTouch()) return;
   const L = controlLayout(), mine = loadControls();
-  placeControls({ stick: $('stick'), knob: $('knob'), act: $('actBtn') }, mine ? toPixels(mine, gw, gh, safe) : L.usual, [L.board.x, L.board.x + L.board.t * C.W]);
+  placeControls({ stick: $('stick'), knob: $('knob'), act: $('actBtn') }, mine ? toPixels(mine, gw, gh, safe) : L.usual, phoneLayout ? [0, gw] : [L.board.x, L.board.x + L.board.t * C.W]); // the close camera brings the arena under the buttons
 }
 addEventListener('resize', () => { resizeGame(); updateRotate(); if (current === 'controls') controls.draw(); });
 addEventListener('orientationchange', () => setTimeout(() => { resizeGame(); updateRotate(); }, 200));
@@ -632,12 +633,12 @@ function frame(now) {
     if (canvas3D.hidden === use3D) { canvas3D.hidden = !use3D; sizeControls(); }
     if (use3D) {
       gctx.clearRect(0, 0, gw, gh);
-      const a = render3D(gw, gh, boardRect(), { snap, meSlot: mySlot, time, dt, effects, playing: !view.banner && snap.phase !== 'over', result: !resultUp() ? '' : document.documentElement.classList.contains('compact') ? 'side' : 'below' });
-      if (phoneLayout) drawHudSide(gctx, gw, gh, a, safe, snap, view.stars || {}, view.rtw || 2, time);
+      render3D(gw, gh, boardRect(), { snap, meSlot: mySlot, time, dt, effects, playing: !view.banner && snap.phase !== 'over', near: phoneLayout, result: !resultUp() ? '' : document.documentElement.classList.contains('compact') ? 'side' : 'below' });
+      if (phoneLayout) drawHudPhone(gctx, gw, safe, snap, view.stars || {}, view.rtw || 2, time);
       else drawHud(gctx, gw, hudTop(), snap, view.stars || {}, view.rtw || 2, time);
     } else if (phoneLayout) {
-      const a = drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: 4 });
-      drawHudSide(gctx, gw, gh, a, safe, snap, view.stars || {}, view.rtw || 2, time);
+      drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: 46 });
+      drawHudPhone(gctx, gw, safe, snap, view.stars || {}, view.rtw || 2, time);
     } else {
       const top = hudTop();
       drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: top });
@@ -661,9 +662,9 @@ function frame(now) {
     if ($('actIcon').dataset.k !== icon) { $('actIcon').dataset.k = icon; $('actIcon').innerHTML = `<img src="assets/art/shared/${gun ? 'blaster' : 'bomb'}.png" alt="" onerror="this.replaceWith('${gun ? '🔫' : '💣'}')">`; }
     $('actShots').textContent = gun ? me.shots : '';
     if (me && !me.alive && !view.banner && snap.phase !== 'over') {
-      gctx.fillStyle = 'rgba(0,0,0,.45)'; gctx.fillRect(0, gh - 44, gw, 44);
+      gctx.fillStyle = 'rgba(0,0,0,.45)'; const y = phoneLayout ? 48 : gh - 44; gctx.fillRect(0, y, gw, 44);
       gctx.fillStyle = '#fff'; gctx.font = 'bold 20px "Baloo 2", sans-serif'; gctx.textAlign = 'center'; gctx.textBaseline = 'middle';
-      gctx.fillText('You are out this round – watching…', gw / 2, gh - 22);
+      gctx.fillText('You are out this round – watching…', gw / 2, y + 22);
     }
   }
   // guest: send input

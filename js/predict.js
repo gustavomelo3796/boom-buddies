@@ -90,7 +90,7 @@ export function createGuestView(slot) {
     const mix = (p, q) => Math.abs(p - q) > 1.5 ? q : p + (q - p) * k;
     const fade = Math.exp(-dt * 11); err[0] *= fade; err[1] *= fade;
     const players = latest.players.map(p => {
-      if (p.slot === slot && me) { shown = { x: me.x + err[0], y: me.y + err[1] }; return { ...p, ...shown, dir: me.dir, moving: me.moving }; }
+      if (p.slot === slot && me) { shown = { x: me.x + err[0], y: me.y + err[1] }; return { ...p, ...shown, dir: me.dir, moving: me.moving, slide: me.slide }; }
       const u = a.players.find(q => q.slot === p.slot), v = b.players.find(q => q.slot === p.slot);
       const r = u && v && p.alive ? { ...p, x: mix(u.x, v.x), y: mix(u.y, v.y), jump: p.jump && v.jump >= u.jump ? u.jump + (v.jump - u.jump) * k : v.jump } : p;
       if (p.slot === slot) shown = { x: r.x, y: r.y };

@@ -5,7 +5,7 @@
 import { W, H, VENT_CYCLE, VENT_WARN, WAVE_ROWS } from '../game/constants.js';
 import { inWave } from '../game/sim.js';
 import { specialTiles } from './draw.js';
-import { rand, lam, color, tex, tiled, roundBox, leafy, lying, star, merge, coloured, instances, put, done } from './kit3d.js';
+import { glint, rand, lam, color, tex, tiled, roundBox, leafy, lying, star, merge, coloured, instances, put, done } from './kit3d.js';
 
 let T = null, glow = null;
 const PI = Math.PI, CELLS = W * H;
@@ -314,15 +314,34 @@ function snow(group) {
   for (const [x, y, z] of [[-0.08, 1.4, 0.2], [0.08, 1.4, 0.2], [0, 0.98, 0.3], [0, 0.82, 0.31]]) man.push([ball(0.035, 6), '#222', x, y, z]);
   scenery(group, merge(man), coloured(), [[-2.6, 4, 1, 0.3], [16.9, 7, 1, -0.3]], { shade: '#6f8fc0', wide: 1.8 });
 
-  const ice = tex(256, 256, (g) => { // 2×2 squares of glossy ice
-    g.fillStyle = '#86d3fb'; g.fillRect(0, 0, 256, 256); g.lineCap = 'round';
-    for (let n = 0; n < 18; n++) { const x = rand(n, 1) * 256, y = rand(n, 2) * 256, l = 18 + rand(n, 3) * 34; g.strokeStyle = n % 3 ? 'rgba(255,255,255,.75)' : 'rgba(40,130,200,.35)'; g.lineWidth = n % 3 ? 5 : 3; for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + l, y + oy - l * 0.6); g.stroke(); } }
+  const ice = tex(512, 512, (g) => { // 2×2 squares of deep, clear ice: blue with soft clouds, thin cracks and scratches
+    g.fillStyle = '#3fb2f2'; g.fillRect(0, 0, 512, 512); g.lineCap = 'round';
+    const all = fn => { for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
+    for (let n = 0; n < 12; n++) all(() => { const x = rand(n, 5) * 512, y = rand(n, 6) * 512, r = 60 + rand(n, 7) * 70, c = g.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, n % 3 ? 'rgba(150,228,255,.55)' : 'rgba(14,112,196,.4)'); c.addColorStop(1, 'rgba(120,210,255,0)'); g.fillStyle = c; g.fillRect(x - r, y - r, r * 2, r * 2); });
+    for (let n = 0; n < 7; n++) all(() => { let x = rand(n, 1) * 512, y = rand(n, 2) * 512, d = rand(n, 3) * 6.3; g.strokeStyle = 'rgba(235,252,255,.8)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { d += (rand(n, 10 + k) - 0.5) * 1.5; x += Math.cos(d) * 32; y += Math.sin(d) * 32; g.lineTo(x, y); } g.stroke(); });
+    for (let n = 0; n < 10; n++) all(() => { const x = rand(n, 21) * 512, y = rand(n, 22) * 512; g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 60 + rand(n, 23) * 60, rand(n, 24) * 6, rand(n, 24) * 6 + 0.7); g.stroke(); });
   });
   const iceT = tilesOf('snow', 'ice');
   const pos = [], uv = [];
   for (const i of iceT) { const x = i % W, z = (i / W) | 0; for (const [a, b] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) { pos.push(x - 0.5 + a, 0.006, z - 0.5 + b); uv.push((x + a) / 2, 1 - (z + b) / 2); } }
   const ig = new T.BufferGeometry(); ig.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); ig.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); ig.computeVertexNormals();
-  const iceM = new T.Mesh(ig, lam({ map: tiled(ice, 1, 1) })); iceM.receiveShadow = true; group.add(iceM);
+  // Light bands glide over the ice, so it reads as slippery from far away.
+  const shineT = { value: 0 }, iceMat = new T.MeshPhongMaterial({ map: tiled(ice, 1, 1), specular: '#bfe9ff', shininess: 90 });
+  iceMat.onBeforeCompile = s => {
+    s.uniforms.uT = shineT;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vIce;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIce = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIce; uniform float uT;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float d = vIce.x + vIce.z * .75 + sin(vIce.z * 2.) * .12, a = fract(d * .24 - uT * .13), b = fract(d * .24 - uT * .13 + .09);
+        totalEmissiveRadiance += vec3(.85, .97, 1.) * (smoothstep(.0, .06, a) * smoothstep(.17, .11, a) * .5 + smoothstep(.0, .02, b) * smoothstep(.05, .03, b) * .35); }`);
+  };
+  const iceM = new T.Mesh(ig, iceMat); iceM.receiveShadow = true; group.add(iceM);
+  // A raised snowy edge where the ice meets the snow, and glints that flash on it.
+  const isIce = new Set(iceT), edges = [];
+  for (const i of iceT) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!isIce.has(i + dx + dz * W)) edges.push([i % W + dx * 0.47, ((i / W) | 0) + dz * 0.47, dx ? Math.PI / 2 : 0]);
+  const rim = instances(group, roundBox(1.08, 0.09, 0.13, 0.04), lam({ color: '#ffffff' }), edges.length, { cast: false });
+  edges.forEach(([x, z, r], k) => put(rim, k, x, 0.02, z, 1, 1, 1, r)); done(rim, edges.length);
+  const gp = new T.PlaneGeometry(1, 1); gp.rotateX(-0.9);
+  const glints = instances(group, gp, new T.MeshBasicMaterial({ map: glint(), transparent: true, depthWrite: false }), 14, { cast: false, receive: false, order: 2 });
 
   const frost = tex(128, 128, (g) => { const r = g.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, '#a5dcff'); r.addColorStop(1, '#57abe8'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(22, 66); g.lineTo(48, 34); g.moveTo(78, 100); g.lineTo(106, 66); g.stroke(); });
   const brick = tex(128, 128, (g) => { g.fillStyle = '#4f9fdd'; g.fillRect(0, 0, 128, 128); for (let r = 0; r < 4; r++) for (let c = -1; c < 3; c++) { g.fillStyle = (r + c) % 2 ? '#83c8f5' : '#74bdee'; g.beginPath(); g.roundRect(c * 52 + (r % 2) * 26 + 2, r * 32 + 2, 48, 28, 6); g.fill(); } });
@@ -335,6 +354,9 @@ function snow(group) {
     stone: [{ m: instances(group, roundBox(0.92, 0.6, 0.92, 0.08), lam({ map: brick }), 60), y: 0.3 }, { m: instances(group, merge([[roundBox(0.66, 0.2, 0.66, 0.1), '#ffffff', 0, 0.63, 0], [roundBox(0.4, 0.14, 0.4, 0.07), '#f2f8ff', 0, 0.74, 0], [box(0.3, 0.24, 0.02), '#24507f', 0, 0.12, 0.462], [cyl(0.15, 0.15, 0.02, 14).rotateX(PI / 2), '#24507f', 0, 0.24, 0.462]]), coloured(), 60), y: 0 }],
     crate: [{ m: instances(group, merge(gift), coloured(), CELLS), y: 0 }],
     update({ time }) { // gentle snowfall
+      shineT.value = time % 1000;
+      for (let k = 0; k < 14; k++) { const beat = time * 0.55 + k * 0.37, n = Math.floor(beat), q = Math.sin((beat - n) * Math.PI), i = iceT[Math.floor(rand(k, n) * iceT.length)]; put(glints, k, i % W + (rand(k, n + 1) - 0.5) * 0.7, 0.09, ((i / W) | 0) + (rand(k, n + 2) - 0.5) * 0.7, 0.001 + 0.42 * q * q); }
+      done(glints, 14);
       for (let k = 0; k < 70; k++) { const f = (rand(k, 3) + time * (0.06 + rand(k, 4) * 0.05)) % 1; put(flakes, k, -9 + rand(k, 1) * 32 + Math.sin(time * 0.8 + k) * 0.4, 6 * (1 - f), -3 + rand(k, 2) * 18, 0.7 + rand(k, 5) * 0.7); }
       done(flakes, 70);
     },

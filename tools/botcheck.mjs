@@ -1,11 +1,11 @@
-// Plays many bot-only rounds and reports bad bot behaviour. Usage: node tools/botcheck.mjs [rounds per arena]
+// Plays many bot-only rounds and reports bad bot behaviour. Usage: node tools/botcheck.mjs [rounds per arena] [arena or all] [level]
 import { createRound, step } from '../js/game/sim.js';
 import { botInput } from '../js/game/bot.js';
 import { ARENAS } from '../js/game/arenas.js';
 import * as C from '../js/game/constants.js';
 
 /** Plays one round. duel = only two bots left, both shielded, hardly any bricks (the hard case). */
-export function playRound(arenaId, seed, duel = false) {
+export function playRound(arenaId, seed, duel = false, level = 'extreme') {
   const players = [0, 1, 2, 3].map(slot => ({ slot, name: 'B' + slot, char: 0, outfit: 0, isBot: true }));
   const s = createRound({ arenaId, seed, players });
   if (duel) {
@@ -16,7 +16,7 @@ export function playRound(arenaId, seed, duel = false) {
   const glue = {}, st = {}, trail = {};
   for (let t = 0; t < 60 * 260 && s.phase !== 'over'; t++) {
     const inp = {};
-    for (const q of s.players) inp[q.slot] = botInput(s, q.slot);
+    for (const q of s.players) inp[q.slot] = botInput(s, q.slot, level);
     const before = s.players.map(p => p.alive);
     step(s, inp);
     r.ticks++;
@@ -43,8 +43,8 @@ if (process.argv[1] && process.argv[1].endsWith('botcheck.mjs')) {
   const N = +process.argv[2] || 15;
   for (const duel of [false, true]) {
     console.log(duel ? '\nLAST TWO BOTS, both shielded' : 'FOUR BOTS');
-    for (const a of ARENAS.filter(x => !process.argv[3] || x.id === process.argv[3])) {
-      const rs = Array.from({ length: N }, (_, k) => playRound(a.id, k + 1, duel));
+    for (const a of ARENAS.filter(x => !process.argv[3] || process.argv[3] === 'all' || x.id === process.argv[3])) {
+      const rs = Array.from({ length: N }, (_, k) => playRound(a.id, k + 1, duel, process.argv[4]));
       const max = k => (Math.max(...rs.map(r => r[k])) / 60).toFixed(1), avg = k => rs.reduce((n, r) => n + r[k], 0) / N;
       console.log(a.id.padEnd(7), 'stuck together max', max('glued').padStart(5) + 's', '| rounds with >2s together', String(rs.filter(r => r.glued > 120).length).padStart(2) + '/' + N,
         '| stood still max', max('still').padStart(5) + 's', '| round avg', (avg('ticks') / 60).toFixed(0).padStart(3) + 's', '| bombs', avg('bombs').toFixed(0));

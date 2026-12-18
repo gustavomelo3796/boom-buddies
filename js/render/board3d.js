@@ -4,7 +4,7 @@ import { W, H, FUSE, SHIELD_WARN } from '../game/constants.js';
 import { SLOT_COLORS, CHARACTERS } from './characters.js';
 import { paintPlayer, specialTiles } from './draw.js';
 import { drawItemIcon, ITEM_COLORS, itemKind } from './icons.js';
-import { setThree, rand, lam, color, tex, roundBox, lying, instances, put } from './kit3d.js';
+import { setThree, glint, rand, lam, color, tex, roundBox, lying, instances, put } from './kit3d.js';
 import { makeTheme } from './themes3d.js';
 import { makeFx } from './fx3d.js';
 import { makePerson, posePerson } from './people3d.js';
@@ -101,8 +101,8 @@ function ridePet(m, p, lift, time, show) {
     if (k >= 1 || k < 0) { dropPet(m); return null; }
     posePet(m.pet, { yaw: m.lost.yaw, dist: 0, move: 0, time, lost: Math.max(0.001, k) }); m.pet.root.visible = true; return null;
   }
-  const a = m.person && m.person.a, dist = a ? a.dist : 0, move = a ? a.move : 0;
-  posePet(m.pet, { yaw: a ? a.yaw : 0, dist, move, time }); m.pet.root.position.set(p.x, lift, p.y + 0.2); m.pet.root.visible = show;
+  const a = m.person && m.person.a, dist = a ? a.dist : 0, move = a && !p.slide ? a.move : 0;
+  posePet(m.pet, { yaw: a ? a.yaw : 0, dist, move, time, slide: p.slide }); m.pet.root.position.set(p.x, lift, p.y + 0.2); m.pet.root.visible = show;
   return hopOf(dist, move);
 }
 function dropPet(m) { if (m.pet) { scene.remove(m.pet.root); m.pet.dispose(); } m.pet = m.lost = null; }
@@ -200,10 +200,15 @@ export function fit3D(cw, ch, rect) {
   cam.setViewOffset(cw, ch, dx, dy, cw, ch);
   return B.fit = { key, dist: hi, t: (b.x1 - b.x0) / W, ox: b.x0 - dx, oy: b.y0 - dy };
 }
-function follow(snap, dt, playing, time) {
+const CLOSE = 1.65; // how much closer the camera is on phones
+/** near: phones. The camera stays close to your own character (meSlot); once you are out it shows the whole board. */
+function follow(snap, dt, playing, time, near, meSlot) {
   let zoom = 1, fx = 7, fz = 6;
   const live = snap.players.filter(p => p.alive), lim = (a, m) => Math.max(-m, Math.min(m, a));
-  if (playing && live.length) { // move in as far as possible with everyone alive (and the squares around them) in view
+  const me = near && snap.tick > 0 && snap.phase !== 'over' && live.find(p => p.slot === meSlot);
+  if (me) { // your place on the screen matches your place on the board, so you are never under the thumbs or the player cards
+    zoom = CLOSE; fx += (me.x - 7) * (1 - 1 / zoom); fz += (me.y - 6) * (1 - 1 / zoom) - 0.8 * (1 - (me.y - 1) / 10); // a little extra room under the cards
+  } else if (!near && playing && live.length) { // move in as far as possible with everyone alive (and the squares around them) in view
     const xs = live.map(p => p.x), ys = live.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     zoom = Math.max(1, Math.min(1.2, W / (x1 - x0 + 7), H / (y1 - y0 + 7)));
     fx += lim((x0 + x1) / 2 - 7, W / 2 * (1 - 1 / zoom)); fz += lim((y0 + y1) / 2 - 6, H / 2 * (1 - 1 / zoom));
@@ -214,7 +219,7 @@ function follow(snap, dt, playing, time) {
     if (time > (B.party || 0)) { B.party = time + 0.35; B.fx.confetti(champ.x, champ.y, time); }
   }
   const e = 1 - Math.exp(-dt * (champ ? 3 : 1.5));
-  B.focus.lerp(B.v.set(fx, 0, fz), e); B.zoom += (zoom - B.zoom) * e;
+  B.focus.lerp(B.v.set(fx, 0, fz), me ? 1 - Math.exp(-dt * 4) : e); B.zoom += (zoom - B.zoom) * e;
   place(B.v.copy(B.focus), B.fit.dist / B.zoom);
 }
 
@@ -232,7 +237,7 @@ export function render3D(cw, ch, rect, view) {
   B.down = view.result === 'below' ? 1.1 : view.result ? 0.5 : 0; B.side = view.result === 'side'; B.tick = snap.tick;
   const fit = fit3D(cw, ch, rect);
   if (view.look) place(B.v.set(view.look.x, 0, view.look.z), fit.dist / view.look.zoom); // a fixed picture (How to Play)
-  else follow(snap, dt, view.playing, time);
+  else follow(snap, dt, view.playing, time, view.near, view.meSlot);
   B.fireMat.uniforms.uT.value = time % 1000;
   updateGrid(snap, time); updateFire(snap, time); updateItems(snap, time); updateBombs(snap, time); updatePlayers(snap, view); updateSmall(snap, view); B.fx.update(time, quality);
   if (!view.dry) { R.render(scene, cam); warmed.add(B.arena); }
@@ -313,15 +318,34 @@ function updateFire(snap, time) {
   B.fire.instanceMatrix.needsUpdate = B.halo.instanceMatrix.needsUpdate = B.fireAttr.needsUpdate = true;
 }
 
+/** Slowly turning sun rays under a waiting rabbit, and stars that twinkle around it: hard to miss, easy on the eyes. */
+function petShine(g) {
+  const S = B.shine ||= { rays: new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: tex(256, 256, c => {
+    c.translate(128, 128);
+    const r = c.createRadialGradient(0, 0, 10, 0, 0, 126); r.addColorStop(0, 'rgba(255,246,190,1)'); r.addColorStop(0.5, 'rgba(255,222,90,.85)'); r.addColorStop(1, 'rgba(255,205,60,0)'); c.fillStyle = r;
+    for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 126, a - 0.17, a + 0.17); c.fill(); }
+    c.beginPath(); c.arc(0, 0, 62, 0, 7); c.fill();
+  }) }), star: glint(), geo: lying(1) };
+  const rays = new T.Mesh(S.geo, S.rays); rays.position.set(0, 0.02, -0.14); rays.renderOrder = 1; g.add(rays);
+  const stars = [0, 1, 2, 3].map(() => { const s = new T.Sprite(new T.SpriteMaterial({ map: S.star, transparent: true, depthTest: false, depthWrite: false })); s.renderOrder = 7; g.add(s); return s; });
+  return { rays, stars };
+}
+const STAR_AT = [[-0.38, 0.5, 0], [0.4, 0.34, 0.05], [0.26, 0.72, -0.1], [-0.3, 0.16, 0.2]];
+function moveShine({ rays, stars }, time, i) {
+  rays.rotation.y = time * 0.5; rays.scale.setScalar(1.45 + Math.sin(time * 2.6 + i) * 0.12);
+  stars.forEach((s, k) => { const t = (time * 0.75 + k * 0.27 + i * 0.1) % 1, q = Math.max(0, Math.sin(t * Math.PI * 2)); s.position.set(...STAR_AT[k]); s.scale.setScalar(0.001 + 0.34 * q); s.material.rotation = t; });
+}
+
 function updateItems(snap, time) {
   const seen = new Set();
   for (const [i, type] of snap.items) {
     const k = i + type; seen.add(k);
     let g = B.items.get(k);
     if (type.startsWith('pet')) { // the animal itself sits there, waiting for someone
-      if (!g) { g = new T.Group(); g.userData = { t0: time, pet: makePet(T, +type.slice(3) || 0) }; g.add(g.userData.pet.root); scene.add(g); B.items.set(k, g); }
+      if (!g) { g = new T.Group(); g.userData = { t0: time, pet: makePet(T, +type.slice(3) || 0), shine: petShine(g) }; g.add(g.userData.pet.root); scene.add(g); B.items.set(k, g); }
       const age = Math.min(1, (time - g.userData.t0) / 0.3), j = Math.max(0, Math.sin(time * 5 + i));
-      posePet(g.userData.pet, { yaw: Math.sin(time * 0.9 + i) * 0.5, dist: j * 0.75, move: j > 0 ? 0.8 : 0, time });
+      posePet(g.userData.pet, { yaw: 0, dist: j * 0.75, move: j > 0 ? 0.8 : 0, time }); g.userData.pet.head.rotation.x -= 0.22; // looks up at the players
+      moveShine(g.userData.shine, time, i);
       g.position.set(i % W, 0, ((i / W) | 0) + 0.2); g.scale.setScalar(1.15 * (0.1 + 0.9 * age)); continue;
     }
     if (!g) {
@@ -331,7 +355,7 @@ function updateItems(snap, time) {
     const age = Math.min(1, (time - g.userData.t0) / 0.3), pop = age < 1 ? 0.1 + 0.9 * age + Math.sin(age * Math.PI) * 0.35 : 1;
     g.position.set(i % W, 0.26 + Math.sin(time * 3.2 + i) * 0.035, ((i / W) | 0) + 0.02); g.rotation.x = 0.3; g.scale.setScalar(pop);
   }
-  for (const [k, g] of B.items) if (!seen.has(k)) { scene.remove(g); if (g.userData.pet) g.userData.pet.dispose(); B.items.delete(k); }
+  for (const [k, g] of B.items) if (!seen.has(k)) { scene.remove(g); if (g.userData.pet) { g.userData.pet.dispose(); for (const s of g.userData.shine.stars) s.material.dispose(); } B.items.delete(k); }
 }
 
 function updateBombs(snap, time) {
@@ -387,7 +411,10 @@ function updatePlayers(snap, view) {
       m.ring.position.set(p.x, 0.025, p.y + 0.16); m.ring.visible = p.alive; m.blob.position.set(p.x, 0.02, p.y + 0.16); m.blob.visible = p.alive && quality === 0;
       m.bubble.visible = p.alive && shieldShown(p); m.bubble.position.set(p.x, lift + 0.5, p.y - 0.08);
       m.arrow.visible = p.alive && k === meSlot; m.arrow.position.set(p.x, lift + (hop == null ? 1.32 : 1.46) + Math.sin(time * 6) * 0.04, p.y - 0.55);
-      if (p.moving && p.alive && !p.jump && (p.speed >= 2 || hop != null) && time - (m.dust || 0) > 0.13) { m.dust = time; B.fx.step(p.x, p.y + 0.2, time); }
+      if (p.slide && p.alive && time - (m.dust || 0) > 0.045) { // ice chips fly up behind someone sliding
+        m.dust = time; const [sx, sz] = p.slide;
+        for (const q of [-1, 1]) B.bits.push({ x: p.x - sx * 0.22 + sz * q * 0.16, y: 0.08, z: p.y + 0.16 - sz * 0.22 + sx * q * 0.16, vx: -sx * 0.7 + sz * q * (0.6 + Math.random()), vy: 1.1 + Math.random() * 1.1, vz: -sz * 0.7 + sx * q * (0.6 + Math.random()), s: 0.05 + Math.random() * 0.05, c: Math.random() < 0.5 ? '#ffffff' : '#a9e6ff', t0: time });
+      } else if (p.moving && p.alive && !p.jump && (p.speed >= 2 || hop != null) && time - (m.dust || 0) > 0.13) { m.dust = time; B.fx.step(p.x, p.y + 0.2, time); }
       return;
     }
     m.pic.visible = m.caster.visible = m.ring.visible = m.blob.visible = true;

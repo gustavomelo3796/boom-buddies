@@ -89,3 +89,29 @@ test('bots on Candy Land use jelly pads instead of getting stuck at them', () =>
     assert.ok(bounces > 0, `seed ${seed}: bots bounced on jelly`);
   }
 });
+
+test('easier bot levels really are easier: they attack a standing player less and hold back at the start', () => {
+  const near = level => { // bombs that would reach a player who just stands there, over a few rounds
+    let n = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const s = createRound({ arenaId: 'park', seed, players: players() }); s.grid = s.grid.map(g => g === C.BRICK ? C.FLOOR : g); s.hidden.fill(null);
+      const me = s.players[0]; me.x = 7; me.y = 5; me.invuln = 1e9;
+      for (let t = 0; t < 40 * C.TPS && s.phase === 'play'; t++) {
+        const inputs = {}; for (const p of s.players) if (p.slot) { p.invuln = 1e9; inputs[p.slot] = botInput(s, p.slot, level); }
+        step(s, inputs);
+        for (const e of s.events) if (e.k === 'place') { const b = s.bombs[s.bombs.length - 1], d = dangerMap(s, null, q => q !== b); if (d[5 * W + 7] !== Infinity) n++; }
+      }
+    }
+    return n;
+  };
+  const [a, b, c] = ['normal', 'hard', 'extreme'].map(near);
+  assert.ok(a < b * 0.7 && b < c * 0.9, `normal ${a}, hard ${b}, extreme ${c}`);
+});
+
+test('every bot level finishes rounds on every arena without freezing', () => {
+  for (const level of ['normal', 'hard']) for (const a of ARENAS) {
+    const s = createRound({ arenaId: a.id, seed: 3, players: players() }); let bombs = 0;
+    for (let t = 0; t < C.ROUND_T + 3000 && s.phase !== 'over'; t++) { const i = {}; for (const p of s.players) i[p.slot] = botInput(s, p.slot, level); step(s, i); bombs += s.events.filter(e => e.k === 'place').length; }
+    assert.equal(s.phase, 'over'); assert.ok(bombs > 8, `${level} ${a.id} bombs ${bombs}`);
+  }
+});

@@ -318,6 +318,13 @@ export function posePerson(f, p, time, cheer, ride = null) {
   const L = [{ a: -sn * amp * m, k: Math.max(0, cs) * (run ? 1.5 : 1.15) * m }, { a: sn * amp * m, k: Math.max(0, -cs) * (run ? 1.5 : 1.15) * m }]; // a: thigh swing (minus = forward), k: knee bend
   const A = [{ x: sn * amp * 0.95 * m, z: 0.16 + br * 0.03 }, { x: -sn * amp * 0.95 * m, z: 0.16 + br * 0.03 }];
   let up = (1 - Math.abs(sn)) * (run ? 0.05 : 0.034) * m, lean = (run ? 0.2 : 0.09) * m, twist = sn * 0.16 * m, sy = 1 + br * 0.012, sxz = 1 - br * 0.006, spin = 0, fall = 0, nod = 0, roll = Math.sin(time * 1.3 + p.slot) * 0.025 * idle, white = 0, size = 1;
+  const skate = !!p.slide && p.alive && ride == null; let head = 0;
+  if (skate) { // sliding on ice like on a surfboard: side-on, feet wide, knees bent, arms out, trying to stay up
+    const w = Math.sin(time * 11), w2 = Math.sin(time * 7.3 + 1);
+    L[0] = { a: -0.45, k: 0.75 }; L[1] = { a: -0.45, k: 0.75 }; A[0] = { x: -0.15 + w2 * 0.2, z: 1.5 + w * 0.45 }; A[1] = { x: -0.15 - w2 * 0.2, z: 1.5 - w * 0.45 };
+    spin = p.dir === 'left' ? 0.95 : p.dir === 'right' ? -0.95 : p.dir === 'up' ? -0.9 : 0.9; head = -spin * 0.75;
+    up = -0.07; lean = 0.12 + w2 * 0.05; twist = 0; roll = (p.dir === 'right' ? 0.16 : p.dir === 'left' ? -0.16 : 0) + w * 0.12; sy = sxz = 1;
+  }
   const act = p.act && p.alive ? p.act : null, gun = p.shots > 0 || !!(act && act[0] === 'shot');
   if (gun) { const kick = act && act[0] === 'shot' ? Math.pow(act[1] / 14, 2) : 0; A[0].x = -1.5 - kick * 0.5; A[0].z = 0.02; lean -= kick * 0.16; }
   if (act && act[0] === 'place') { // bend down and set the bomb on the ground
@@ -342,8 +349,8 @@ export function posePerson(f, p, time, cheer, ride = null) {
     for (const [n, q] of A.entries()) { q.x = -0.5; q.z = 0.2 + 1.5 * fall + Math.sin(time * 20 + n) * 0.15 * (1 - fall); } for (const [n, q] of L.entries()) { q.a = (n ? -0.5 : 0.1) * (k < 0.3 ? 1 : 0.4); q.k = 0.4; } size = k > 0.78 ? 1 - ease((k - 0.78) / 0.22) : 1; lean = 0; nod = -0.1;
   }
   f.yaw.rotation.y = a.yaw + spin; f.body.position.set(0, up + fall * 0.1, 0); f.body.rotation.set(-fall * 1.35, 0, roll); f.body.scale.set(sxz, sy, sxz);
-  f.chest.rotation.set(lean, twist, 0); f.chest.position.set(0, HIP - HIP * Math.cos(lean), -HIP * Math.sin(lean)); f.head.rotation.set(nod - lean * 0.75 + br * 0.015, -twist * 0.8, -roll * 0.6);
-  for (let n = 0; n < 2; n++) { const s = n ? 1 : -1; f.legs[n].rotation.set(L[n].a, 0, sit ? s * 0.5 : 0); f.knees[n].rotation.x = L[n].k; f.arms[n].rotation.set(A[n].x, 0, s * A[n].z); }
+  f.chest.rotation.set(lean, twist, 0); f.chest.position.set(0, HIP - HIP * Math.cos(lean), -HIP * Math.sin(lean)); f.head.rotation.set(nod - lean * 0.75 + br * 0.015, -twist * 0.8 + head, -roll * 0.6);
+  for (let n = 0; n < 2; n++) { const s = n ? 1 : -1; f.legs[n].rotation.set(L[n].a, 0, sit ? s * 0.5 : skate ? s * 0.5 : 0); f.knees[n].rotation.x = L[n].k; f.arms[n].rotation.set(A[n].x, 0, s * A[n].z); }
   f.gun.visible = gun && p.alive;
   if (time > f.blink + 0.13) f.blink = time + 1.6 + Math.random() * 3;
   const shut = !p.alive || (time >= f.blink && time < f.blink + 0.13), tx = shut ? f.shut : f.open; if (f.mats[1].map !== tx) f.mats[1].map = tx;

@@ -396,7 +396,9 @@ export function step(s, inputs = {}) {
       continue;
     }
     if (p.want > 0 && placeOrFire(s, p)) p.want = 0;
+    const slid = p.slide;
     movePlayer(s, p, inp.dx | 0, inp.dy | 0, inp.ax | 0, inp.ay | 0);
+    if (p.slide && !slid) s.events.push({ k: 'slide', slot: p.slot });
     checkJelly(s, p);
     const i = idx(Math.round(p.x), Math.round(p.y));
     if (s.items[i]) { applyItem(p, s.items[i]); s.events.push({ k: 'pickup', item: s.items[i], slot: p.slot }); s.items[i] = null; }

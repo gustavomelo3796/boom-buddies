@@ -28,9 +28,9 @@ export const WAVE_WARN = 4 * TPS; // long enough to get out of the way
 export const WAVE_ROWS = 2;       // how many lines of squares a wave floods
 export const VENT_CYCLE = 6 * TPS;
 export const VENT_WARN = 150;     // 2.5 s of warning before a vent erupts
-// Chance per brick, in 120ths: bomb, fire, speed, kick 1 in 10 each; shield, gun 1 in 30 each; animal 1 in 40.
-export const ITEM_WEIGHTS = [['bomb', 12], ['fire', 12], ['speed', 12], ['kick', 12], ['shield', 4], ['gun', 4], ['pet', 3]];
-export const ITEM_CHANCE = 59 / 120;
+// Chance per brick, in 100ths: bomb, fire, speed, kick 1 in 10 each; shield 1 in 20; gun and animal 1 in 25 each.
+export const ITEM_WEIGHTS = [['bomb', 10], ['fire', 10], ['speed', 10], ['kick', 10], ['shield', 5], ['gun', 4], ['pet', 4]];
+export const ITEM_CHANCE = 53 / 100;
 export const SPAWNS = [[1, 1], [13, 1], [1, 11], [13, 11]];
 export const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 export const ACT_BUFFER = 9;       // ticks an early press of the bomb button is remembered

@@ -42,13 +42,16 @@ A 4-player online party game for the user's family (user, wife, family) to play 
 - Grid 15×13: border wall, solid pillars on every even/even cell, breakable bricks filling ~65–75% of remaining cells (random each round), corners kept clear (L-shaped safe space) for 4 spawn points.
 - Bombs: 2.5 s fuse, cross-shaped blast, chain reactions, blast stops at walls/bricks (destroys the first brick it hits).
 - Start stats: 1 bomb, range 2, base speed.
-- Power-ups are hidden under random bricks every round (59 of 120 bricks, about 1 in 2), random type each time:
+- Power-ups are hidden under random bricks every round (53 of 100 bricks, about 1 in 2), random type each time:
   - Stacking (user decision): Bomb Up (+1 bomb, no limit), Fire Up (+1 range, no limit — past ~14 it already crosses the whole arena), Speed Up (max 3), Kick (walk into a bomb to slide it; one is enough, extra ones do nothing), Shield, Gun (see below). No skull/curse and no Full Fire (user decisions).
   - Power-ups on the floor are destroyed by blasts.
 - **Shield** (user decision): absorbs one hit that would kill you (blast or gunshot). When it breaks, you're invulnerable for 1 s (blinking). Lasts 30 s and blinks for the last 5 (user decision). Doesn't stack: max one shield; picking one up while shielded starts the 30 s again. Shown as a bubble around the character.
 - **Gun** (user decision): gives 2 shots. A shot travels fast in a straight line in the direction the character faces. It kills the first player it hits (or breaks their shield) or breaks the first brick it hits; stops at walls/pillars. While you hold shots, the bomb button fires instead of dropping a bomb (user decision); after the 2nd shot it goes back to dropping bombs. The button icon changes to a gun while armed. Guns don't stack (user decision): picking one up while you still have shots uses it up with no effect. *Builder's calls:* a shot that hits a bomb sets it off; shots left shown on the button and next to the player's portrait.
-- **Rarity** (user decision: shield and gun are harder to find than normal power-ups). Chance per brick (user decision): Bomb, Fire, Speed, Kick 1 in 10 each; Shield, Gun 1 in 30 each; rabbit 1 in 40.
+- **Rarity** (user decision: shield and gun are harder to find than normal power-ups). Chance per brick (user decision): Bomb, Fire, Speed, Kick 1 in 10 each; Shield 1 in 20; Gun and rabbit 1 in 25 each.
 - **Rabbit to ride** (user decision): as fast as 5 speed upgrades, kicks bombs, and dies instead of its rider when hit (then 1 s invulnerable). A shield is used up first. Five of our own designs, random: light blue with Christmas cap, black with boxing gloves, blue with sunglasses, pink with fur-trimmed coat, yellow with flower crown and pearls. The closing walls still kill.
+- **Bot levels** (user decision): Normal (default), Hard, Extreme (the original full-strength bot). Picked by the host in the room.
+- **Phone camera** (user decision): stays close to your own character, whole board once you are out. Slim player cards along the top.
+- **Ice** shows moving light, glints and a snowy edge; players slide in a surfing pose with ice chips (user decision).
 - **Controller Settings** (user decision): on phones the joystick and bomb button can be placed and sized anywhere from the home screen; they are locked during a game.
 - Round: 2:00 timer (user decision), then the DEATHMATCH starts at once: blocks drop in a spiral from the edges inward (~26 s to fill the arena) until one player is left or the arena is full; being hit kills.
 - Death: hit by a blast = out for the round, becomes spectator. Last one alive wins the round; if everyone dies at once, draw.

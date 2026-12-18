@@ -10,7 +10,7 @@ export function applyRotation() {
   rotated = need;
   document.documentElement.classList.toggle('rot', need);
   if (need) {
-    Object.assign(app.style, { width: innerHeight + 'px', height: innerWidth + 'px', left: innerWidth + 'px', top: '0px' });
+    Object.assign(app.style, { width: tall() + 'px', height: innerWidth + 'px', left: innerWidth + 'px', top: '0px' });
   } else {
     Object.assign(app.style, { width: '', height: '', left: '', top: '' });
   }
@@ -25,7 +25,13 @@ export const isRotated = () => rotated;
 
 // Size of the app in its own (always landscape on phones) coordinates.
 export function viewSize() {
-  return rotated ? { w: innerHeight, h: innerWidth } : { w: innerWidth, h: innerHeight };
+  return rotated ? { w: tall(), h: innerWidth } : { w: innerWidth, h: innerHeight };
+}
+// Opened from an iPhone's Home Screen, the page is told a height without the status bar although it covers the whole screen:
+// the difference showed as an empty strip. Use the real height there.
+function tall() {
+  const gap = isIOS() && isStandalone() ? screen.height - innerHeight : 0;
+  return gap > 0 && gap <= 70 ? screen.height : innerHeight;
 }
 
 // Convert a finger movement on the screen into app coordinates.

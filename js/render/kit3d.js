@@ -66,6 +66,12 @@ export function merge(list) {
 }
 export const coloured = () => lam({ vertexColors: true });
 
+/** A four-pointed glint of light. */
+export const glint = () => tex(64, 64, g => {
+  g.translate(32, 32); const r = g.createRadialGradient(0, 0, 0, 0, 0, 14); r.addColorStop(0, '#fff'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(-32, -32, 64, 64);
+  g.fillStyle = '#fff'; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, q = k % 2 ? 4 : 31; g[k ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } g.fill();
+});
+
 /** Many copies of one shape drawn together. */
 export function instances(parent, geo, mat, n, { cast = true, receive = true, order = 0 } = {}) {
   const m = new T.InstancedMesh(geo, mat, n);

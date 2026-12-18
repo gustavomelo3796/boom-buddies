@@ -77,13 +77,16 @@ export function makePet(T, n) {
 export const hopOf = (dist, move) => Math.abs(Math.sin(dist * Math.PI / 1.5)) * 0.13 * move;
 
 /** yaw: where it looks. lost: 0..1 when it has just been hit and tumbles away. */
-export function posePet(f, { yaw, dist, move, time, lost = 0 }) {
+export function posePet(f, { yaw, dist, move, time, lost = 0, slide = null }) {
   const ph = Math.sin(dist * Math.PI / 1.5), air = Math.abs(ph) * move, idle = 1 - move, br = Math.sin(time * 3.2);
   f.yaw.rotation.y = yaw + lost * 7; f.body.position.y = hopOf(dist, move) + Math.sin(Math.PI * Math.min(1, lost * 1.4)) * 0.5;
   f.body.rotation.set(-Math.cos(dist * Math.PI * 2 / 1.5) * 0.13 * move - lost * 1.2, 0, 0); f.body.scale.set(1, 1 + br * 0.02 * idle, 1);
   f.head.rotation.x = 0.08 * air + br * 0.03 * idle;
   f.ears.forEach((e, k) => { const s = k ? -1 : 1; e.rotation.set(-0.15 - 0.25 * move, 0, s * (0.95 + air * 0.35 + (idle && Math.sin(time * 1.7 + k * 2) > 0.95 ? 0.2 : 0))); });
   for (const l of f.legs) l.rotation.x = air * 1.1;
+  if (slide) { // all four feet out, wobbling
+    f.body.rotation.set(-0.12, 0, Math.sin(time * 13) * 0.1); for (const l of f.legs) l.rotation.x = -0.75; f.ears.forEach((e, k) => { e.rotation.z += (k ? -1 : 1) * (0.3 + Math.sin(time * 17 + k) * 0.15); });
+  } else for (const l of f.legs) l.rotation.z = 0;
   f.mat.emissive.setScalar(lost > 0 && lost < 0.25 ? 0.8 : 0);
   f.root.scale.setScalar(FIGURE * (lost > 0.55 ? Math.max(0.01, 1 - (lost - 0.55) / 0.45) : 1));
 }

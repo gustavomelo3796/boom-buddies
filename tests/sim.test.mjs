@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../js/game/constants.js';
 import { generateMap, safeTiles, pickItem } from '../js/game/map.js';
-import { createRound, step, applyItem, bombAt } from '../js/game/sim.js';
+import { createRound, step, snapshot, applyItem, bombAt } from '../js/game/sim.js';
 import { ARENAS } from '../js/game/arenas.js';
 
 const { W, H, FLOOR, WALL, BRICK, BLOCK } = C;
@@ -38,12 +38,12 @@ test('map: different seeds give different brick layouts and items', () => {
   assert.notDeepEqual(a.hidden, b.hidden);
 });
 
-test('items: 1 in 10 bricks for bomb, fire, speed, kick; 1 in 30 for shield and gun; 1 in 40 for the animal', () => {
+test('items: 1 in 10 bricks for bomb, fire, speed, kick; 1 in 20 for the shield; 1 in 25 for gun and animal', () => {
   const counts = {};
-  for (let k = 0; k < 59000; k++) { const t = pickItem((k + 0.5) / 59000); counts[t] = (counts[t] || 0) + 1; }
-  const oneIn = t => Math.round(59000 / counts[t] / C.ITEM_CHANCE);
+  for (let k = 0; k < 53000; k++) { const t = pickItem((k + 0.5) / 53000); counts[t] = (counts[t] || 0) + 1; }
+  const oneIn = t => Math.round(53000 / counts[t] / C.ITEM_CHANCE);
   for (const t of ['bomb', 'fire', 'speed', 'kick']) assert.equal(oneIn(t), 10, t);
-  assert.equal(oneIn('shield'), 30); assert.equal(oneIn('gun'), 30); assert.equal(oneIn('pet'), 40);
+  assert.equal(oneIn('shield'), 20); assert.equal(oneIn('gun'), 25); assert.equal(oneIn('pet'), 25);
   const seen = new Set(); // animals really come in all 5 colours
   for (let seed = 1; seed < 200; seed++) for (const h of generateMap('park', seed).hidden) if (h && h.startsWith('pet')) seen.add(h);
   assert.deepEqual([...seen].sort(), ['pet0', 'pet1', 'pet2', 'pet3', 'pet4']);
@@ -320,4 +320,11 @@ test('animal with a shield: the shield goes first', () => {
   const s = emptyRound(), p = s.players[0]; applyItem(p, 'pet0'); applyItem(p, 'shield');
   s.bombs.push({ id: 2, x: 1, y: 1, owner: 1, fuse: 1, range: 2, vx: 0, vy: 0 });
   run(s, 1); assert.equal(p.shield, false); assert.equal(p.pet, 0); assert.equal(p.alive, true);
+});
+
+test('stepping onto ice reports one slide, also in the picture sent to other players', () => {
+  const s = createRound({ arenaId: 'snow', seed: 1, players: P(2) }), p = s.players[0]; s.grid = s.grid.map(g => g === C.BRICK ? C.FLOOR : g); s.hidden.fill(null);
+  p.x = 3; p.y = 7; let n = 0, shown = false;
+  for (let k = 0; k < 140; k++) { step(s, { 0: { dx: k < 40 ? 1 : 0, dy: 0, act: false } }); n += s.events.filter(e => e.k === 'slide').length; shown ||= !!snapshot(s).players[0].slide; }
+  assert.equal(n, 1); assert.ok(shown); assert.equal(p.x, 10); assert.equal(p.slide, null);
 });

@@ -129,6 +129,7 @@ export function sfx(kind, { mine = true, n = 1 } = {}) {
     } break;
     case 'shot': tone(1800, 0.12, 'square', 0.13, 260); noise(0.1, 0.35, 5000, 0, null, null, 'highpass'); tone(140, 0.08, 'sine', 0.3, 60); break;
     case 'shield': duck(0.5, 0.25); tone(900, 0.3, 'sine', 0.25, 1800); bell(93, 0.4, 0.12, t + 0.04); break;
+    case 'slide': noise(0.45, mine ? 0.3 : 0.1, 5200, 0, null, null, 'highpass'); tone(1500, 0.4, 'sine', mine ? 0.07 : 0.02, 700); break; // skates on ice
     case 'kick': tone(300, 0.07, 'square', 0.15, 500); break;
     case 'crack': for (let i = 0; i < 4; i++) noise(0.045, 0.3, rnd(700, 2600), i * rnd(0.018, 0.035), null, null, 'bandpass'); break; // splintering
     case 'thud': noise(0.2, 0.5, 300); break;
