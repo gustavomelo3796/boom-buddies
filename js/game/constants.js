@@ -28,3 +28,4 @@ export const ITEM_CHANCE = 1 / 3;
 export const ITEM_WEIGHTS = [['bomb', 20], ['fire', 20], ['speed', 20], ['kick', 20], ['shield', 10], ['gun', 10]];
 export const SPAWNS = [[1, 1], [13, 1], [1, 11], [13, 11]];
 export const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+export const ACT_BUFFER = 9;       // ticks an early press of the bomb button is remembered

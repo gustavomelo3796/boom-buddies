@@ -9,6 +9,7 @@ import { init3D, has3D, render3D, fit3D, debug3D } from './render/board3d.js';
 import { createInput, isTouch } from './input.js';
 import { viewSize, insets, applyRotation, setupFullscreen, setupIosTip } from './phone.js';
 import { setupKeyboard } from './keyboard.js';
+import { createGuestView } from './predict.js';
 import { unlockAudio, sfx, music, isMuted, setMuted } from './audio.js';
 import { hostRoom, joinRoom } from './net.js';
 
@@ -51,9 +52,9 @@ let lobby = null;       // { code, seats: [seat|null x4], settings, inMatch }
 const peerSlot = new Map(); // host: peer id -> slot
 let match = null;       // host only
 let view = null;        // what gets drawn: { snap, cd, stars, rtw, banner }
-const remoteIn = {};    // host: slot -> { dx, dy, p, lastP }
+const remoteIn = {};    // host: slot -> { dx, dy, ax, ay, p, lastP, q: number of this input, n: ticks used }
 const effects = { waves: [], puffs: [] };
-const smooth = {};      // guest-side smoothed player positions
+let guestView = null;   // guest: instant own movement, even movement for everyone else
 
 const defaultSettings = () => ({ bots: true, rounds: 3, arena: 'random' });
 
@@ -145,7 +146,8 @@ function hostOnData(id, msg) {
       break;
     case 'in': {
       const r = remoteIn[slot] || (remoteIn[slot] = { dx: 0, dy: 0, p: 0, lastP: msg.p | 0 });
-      r.dx = Math.sign(msg.dx | 0); r.dy = Math.sign(msg.dy | 0); r.p = msg.p | 0;
+      r.dx = Math.sign(msg.dx | 0); r.dy = Math.sign(msg.dy | 0); r.ax = Math.sign(msg.ax | 0); r.ay = Math.sign(msg.ay | 0); r.p = msg.p | 0;
+      if (msg.q !== r.q) { r.q = msg.q; r.n = 0; }
       break;
     }
   }
@@ -168,13 +170,13 @@ function guestOnData(msg) {
       break;
     case 'start':
       view = { snap: null, cd: 0, stars: {}, rtw: msg.rtw, banner: null };
-      for (const k in smooth) delete smooth[k];
+      guestView = createGuestView(mySlot);
       $('resultBox').classList.add('hidden');
       enterGame();
       break;
     case 'snap':
       if (!view) return;
-      view.snap = msg.s; view.cd = msg.cd; view.stars = msg.stars; view.rtw = msg.rtw; view.banner = msg.banner;
+      view.snap = msg.s; view.cd = msg.cd; guestView ||= createGuestView(mySlot); guestView.add(msg.s, msg.ack && msg.ack[mySlot], performance.now()); view.stars = msg.stars; view.rtw = msg.rtw; view.banner = msg.banner;
       if (msg.ev) handleEvents(msg.ev, msg.s);
       if (current !== 'game' && current !== 'chars') enterGame();
       break;
@@ -406,12 +408,14 @@ function hostTick() {
       if (p.isBot) inputs[p.slot] = botInput(s, p.slot);
       else if (p.slot === mySlot) {
         const act = input.state.presses > localLastPress; localLastPress = input.state.presses;
-        inputs[p.slot] = { dx: input.state.dx, dy: input.state.dy, act };
+        inputs[p.slot] = { ...input.state, act };
       } else {
         const r = remoteIn[p.slot];
-        if (r) { inputs[p.slot] = { dx: r.dx, dy: r.dy, act: r.p > r.lastP }; r.lastP = r.p; }
+        if (r) { inputs[p.slot] = { dx: r.dx, dy: r.dy, ax: r.ax, ay: r.ay, act: r.p > r.lastP }; r.lastP = r.p; r.n++; }
       }
     }
+    for (const o of s.players) { o.px = o.x; o.py = o.y; }
+    for (const o of s.bombs) { o.px = o.x; o.py = o.y; }
     step(s, inputs);
     for (const e of s.events) {
       m.evBuf.push(e);
@@ -450,12 +454,13 @@ function pushSnap(force) {
   view.snap = snap; view.cd = m.cd; view.stars = m.stars; view.rtw = m.rtw; view.banner = m.banner;
   const ev = m.evBuf; m.evBuf = [];
   handleEvents(ev, snap);
-  if (net && (force || ev.length)) net.broadcast({ t: 'snap', s: snap, cd: m.cd, stars: m.stars, rtw: m.rtw, banner: m.banner, ev });
+  if (net && (force || ev.length)) net.broadcast({ t: 'snap', s: snap, cd: m.cd, stars: m.stars, rtw: m.rtw, banner: m.banner, ev, ack: Object.fromEntries(Object.entries(remoteIn).map(([k, r]) => [k, [r.q, r.n]])) });
 }
 
 function handleEvents(ev, snap) {
   for (const e of ev) {
     if (e.k === 'roundwin') { sfx('win'); continue; }
+    if (e.k === 'place' && role === 'guest' && e.slot === mySlot && guestView && guestView.heard()) continue; // already played when pressed
     sfx(e.k, { mine: e.slot == null || e.slot === mySlot, n: e.n });
     if (e.k === 'wave') effects.waves.push({ side: e.side, t: 0 });
     if ((e.k === 'die' || e.k === 'pickup' || e.k === 'shield') && snap) {
@@ -494,12 +499,13 @@ $('quitBtn').onclick = () => { if (confirm(role === 'host' ? 'Leave? This ends t
 
 // ---------- GAME VIEW ----------
 const input = createInput({ stick: $('stick'), knob: $('knob'), actBtn: $('actBtn'), onChange: () => sendGuestInput(true) });
-let guestSendT = 0, lastSent = '';
+let inputNo = 0, lastSent = '', guestPress = 0;
 function sendGuestInput(force) {
   if (role !== 'guest' || !net || current !== 'game') return;
   const st = input.state;
-  const msg = `${st.dx},${st.dy},${st.presses}`;
-  if (force || msg !== lastSent) { net.send({ t: 'in', dx: st.dx, dy: st.dy, p: st.presses }); lastSent = msg; guestSendT = 0; }
+  const msg = `${st.dx},${st.dy},${st.ax},${st.ay},${st.presses}`;
+  if (msg !== lastSent) inputNo++;
+  if (force || msg !== lastSent) { net.send({ t: 'in', dx: st.dx, dy: st.dy, ax: st.ax, ay: st.ay, p: st.presses, q: inputNo }); lastSent = msg; }
 }
 // Heartbeat so a lost message never leaves you walking forever.
 setInterval(() => sendGuestInput(true), 200);
@@ -558,7 +564,8 @@ function updateRotate() {
   $('rotate').classList.add('hidden'); // the app turns itself sideways instead
 }
 
-let lastFrame = performance.now();
+let drawn = null;
+let lastFrame = performance.now(), acc = 0, lastSim = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
   const time = now / 1000;
@@ -575,16 +582,15 @@ function frame(now) {
 
   if (current === 'game' && view && view.snap) {
     let snap = view.snap;
-    if (role === 'guest') {
-      // Smooth other players' movement between network updates.
-      snap = { ...snap, players: snap.players.map(p => {
-        const sm = smooth[p.slot] || (smooth[p.slot] = { x: p.x, y: p.y });
-        const k = 1 - Math.pow(0.0005, dt);
-        if (Math.abs(sm.x - p.x) > 2 || Math.abs(sm.y - p.y) > 2) { sm.x = p.x; sm.y = p.y; }
-        sm.x += (p.x - sm.x) * k; sm.y += (p.y - sm.y) * k;
-        return { ...p, x: sm.x, y: sm.y };
-      }) };
+    if (role === 'guest') snap = (guestView && guestView.view(now, dt)) || snap;
+    else if (match && match.state) { // host: draw the very latest state, in between two game steps, so movement is even on any screen
+      snap = snapshot(match.state);
+      const k = match.cd > 0 || match.state.phase === 'over' ? 1 : Math.max(0, Math.min(1, (acc + performance.now() - lastSim) * TPS / 1000));
+      const mix = (a, b) => a == null || Math.abs(a - b) > 1 ? b : a + (b - a) * k;
+      match.state.players.forEach((o, i) => { if (o.alive) { snap.players[i].x = mix(o.px, o.x); snap.players[i].y = mix(o.py, o.y); } });
+      match.state.bombs.forEach((o, i) => { snap.bombs[i][1] = mix(o.px, o.x); snap.bombs[i][2] = mix(o.py, o.y); });
     }
+    drawn = snap;
     const use3D = has3D(snap.arenaId);
     if (canvas3D.hidden === use3D) { canvas3D.hidden = !use3D; sizeControls(); }
     if (use3D) {
@@ -624,13 +630,20 @@ function frame(now) {
 requestAnimationFrame(frame);
 init3D(canvas3D);
 
-// Host simulation clock: fixed 60 steps per second.
-let acc = 0, lastSim = performance.now();
+function guestTick(now) {
+  const go = current === 'game' && view && view.snap && guestView && view.cd <= 0 && view.snap.phase !== 'over';
+  const pressed = input.state.presses > guestPress; guestPress = input.state.presses;
+  if (!go) return;
+  sendGuestInput(false);
+  if (guestView.tick(input.state, inputNo, pressed, now)) sfx('place');
+}
+
+// Simulation clock: fixed 60 steps per second.
 setInterval(() => {
   const now = performance.now();
   acc += Math.min(250, now - lastSim); lastSim = now;
   const stepMs = 1000 / TPS;
-  while (acc >= stepMs) { acc -= stepMs; if (role === 'host' && match) hostTick(); }
+  while (acc >= stepMs) { acc -= stepMs; if (role === 'host' && match) hostTick(); else if (role === 'guest') guestTick(now); }
 }, 1000 / 120);
 
 // ---------- home decoration ----------
@@ -666,4 +679,4 @@ if (roomParam) {
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 
 // Debug handle for testing in the browser console.
-window.__bb = { input, debug3D, get match() { return match; }, get view() { return view; }, get role() { return role; } };
+window.__bb = { input, get drawn() { return drawn; }, debug3D, get match() { return match; }, get view() { return view; }, get role() { return role; } };

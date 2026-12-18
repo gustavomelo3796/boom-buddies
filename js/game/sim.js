@@ -31,7 +31,7 @@ export function createRound({ arenaId, seed, players }) {
         slot: pl.slot, name: pl.name, char: pl.char, outfit: pl.outfit, isBot: !!pl.isBot,
         x, y, dir: 'down', dx: 0, dy: 1, moving: false, alive: true, deadT: 0,
         maxBombs: 1, range: C.START_RANGE, speed: 0, kick: false, shield: false, invuln: 0, shots: 0,
-        slide: null, jump: null, lastTile: idx(x, y), actK: null, actT: 0, gunCd: 0,
+        slide: null, jump: null, lastTile: idx(x, y), actK: null, actT: 0, gunCd: 0, want: 0, went: null,
       };
     }),
     closing: null, wave: { next: C.WAVE_EVERY, warn: 0, side: null },
@@ -52,53 +52,42 @@ function passableFor(s, p, tx, ty) {
   return true;
 }
 
-const CORNER = 0.15; // how far towards an opening you must lean to be guided into it
-
-// Move along one axis. Returns true if the player moved.
-function tryAxis(s, p, dx, dy, speed) {
-  const cx = Math.round(p.x), cy = Math.round(p.y);
-  if (dx !== 0) {
-    const off = p.y - cy;
-    if (Math.abs(off) > 1e-6) {
-      if (!passableFor(s, p, cx + dx, cy)) {
-        // The way is blocked here but open one square along, where we are already leaning: guide the player round the corner.
-        const n = Math.sign(off);
-        if (Math.abs(off) < CORNER || !passableFor(s, p, cx, cy + n) || !passableFor(s, p, cx + dx, cy + n)) return false;
-        p.y += n * Math.min(1 - Math.abs(off), speed);
-        return true;
-      }
-      p.y -= Math.sign(off) * Math.min(Math.abs(off), speed);
-      return true;
-    }
-    let nx = p.x + dx * speed;
-    const ahead = cx + dx;
-    if ((dx > 0 ? nx > cx : nx < cx) && !passableFor(s, p, ahead, cy)) {
-      if (Math.abs(p.x - cx) < 1e-6) { maybeKick(s, p, ahead, cy, dx, 0); return false; }
-      nx = cx;
-    }
-    p.x = nx; p.y = cy;
-    return true;
-  } else {
-    const off = p.x - cx;
-    if (Math.abs(off) > 1e-6) {
-      if (!passableFor(s, p, cx, cy + dy)) {
-        const n = Math.sign(off);
-        if (Math.abs(off) < CORNER || !passableFor(s, p, cx + n, cy) || !passableFor(s, p, cx + n, cy + dy)) return false;
-        p.x += n * Math.min(1 - Math.abs(off), speed);
-        return true;
-      }
-      p.x -= Math.sign(off) * Math.min(Math.abs(off), speed);
-      return true;
-    }
-    let ny = p.y + dy * speed;
-    const ahead = cy + dy;
-    if ((dy > 0 ? ny > cy : ny < cy) && !passableFor(s, p, cx, ahead)) {
-      if (Math.abs(p.y - cy) < 1e-6) { maybeKick(s, p, cx, ahead, 0, dy); return false; }
-      ny = cy;
-    }
-    p.y = ny; p.x = cx;
-    return true;
+// The way ahead is blocked. Guide the player sideways into an opening next to it instead of stopping dead:
+// towards the side they already lean to, or (at a pillar) on in the direction they were just running, so turning early works.
+function guide(s, p, dx, dy, speed) {
+  const cx = Math.round(p.x), cy = Math.round(p.y), off = dx ? p.y - cy : p.x - cx;
+  const pillar = inB(cx + dx, cy + dy) && s.grid[idx(cx + dx, cy + dy)] === WALL;
+  const ways = [];
+  if (Math.abs(off) >= (pillar ? 0.15 : 0.35)) ways.push(Math.sign(off));
+  const ran = p.went ? (dx ? p.went[1] : p.went[0]) : 0;
+  if (pillar && ran && !p.isBot && !ways.includes(ran)) ways.push(ran);
+  for (const n of ways) {
+    const sx = dx ? cx : cx + n, sy = dx ? cy + n : cy;
+    if (!passableFor(s, p, sx, sy) || !passableFor(s, p, sx + dx, sy + dy)) continue;
+    const d = n * Math.min(Math.abs(n - off), speed);
+    if (dx) p.y += d; else p.x += d;
+    return dx ? [0, n] : [n, 0];
   }
+  return null;
+}
+
+// Move along one axis. Returns the direction the player really went, or null.
+function tryAxis(s, p, dx, dy, speed) {
+  const cx = Math.round(p.x), cy = Math.round(p.y), across = dx ? 'y' : 'x', along = dx ? 'x' : 'y';
+  const mid = dx ? cy : cx, start = dx ? cx : cy, d = dx || dy;
+  const off = p[across] - mid, blocked = !passableFor(s, p, cx + dx, cy + dy);
+  if (Math.abs(off) > 1e-6) { // line up with the row first
+    if (blocked) return guide(s, p, dx, dy, speed);
+    p[across] -= Math.sign(off) * Math.min(Math.abs(off), speed);
+    return Math.abs(off) > 0.2 ? (dx ? [0, -Math.sign(off)] : [-Math.sign(off), 0]) : [dx, dy];
+  }
+  let to = p[along] + d * speed;
+  if ((to - start) * d > 0 && blocked) {
+    if (Math.abs(p[along] - start) < 1e-6) { maybeKick(s, p, cx + dx, cy + dy, dx, dy); return guide(s, p, dx, dy, speed); }
+    to = start;
+  }
+  p[along] = to; p[across] = mid;
+  return [dx, dy];
 }
 
 function maybeKick(s, p, tx, ty, dx, dy) {
@@ -107,7 +96,8 @@ function maybeKick(s, p, tx, ty, dx, dy) {
   if (b && !b.vx && !b.vy) { b.vx = dx * C.KICK_SPEED; b.vy = dy * C.KICK_SPEED; b.conv = false; s.events.push({ k: 'kick' }); p.actK = 'kick'; p.actT = 18; }
 }
 
-function movePlayer(s, p, inDx, inDy) {
+/** One tick of walking. (inDx, inDy) is the way to go; (ax, ay) is used when that way is blocked (a second key held, or a slanted joystick). */
+export function movePlayer(s, p, inDx, inDy, ax = 0, ay = 0) {
   const speed = C.BASE_SPEED + p.speed * C.SPEED_STEP;
   const here = idx(Math.round(p.x), Math.round(p.y));
   let dx = inDx, dy = inDy;
@@ -115,7 +105,8 @@ function movePlayer(s, p, inDx, inDy) {
   const centered = Math.abs(p.x - Math.round(p.x)) < 1e-6 && Math.abs(p.y - Math.round(p.y)) < 1e-6;
   // Leaving the ice, keep sliding until the middle of the snow square.
   if (!onIce && centered) p.slide = null;
-  if (p.slide) { dx = p.slide[0]; dy = p.slide[1]; }
+  if (p.slide) { dx = p.slide[0]; dy = p.slide[1]; ax = ay = 0; }
+  if (!p.moving) p.went = null;
   p.moving = false;
   if (dx || dy) {
     // Try the newly pressed axis first so turning at corners feels natural.
@@ -123,10 +114,13 @@ function movePlayer(s, p, inDx, inDy) {
     if (dx && dy) {
       if (p.dx !== 0) order.push([0, dy], [dx, 0]); else order.push([dx, 0], [0, dy]);
     } else order.push([dx, dy]);
-    for (const [ax, ay] of order) {
-      p.dir = dirName(ax, ay); p.dx = ax; p.dy = ay;
-      if (tryAxis(s, p, ax, ay, speed)) { p.moving = true; break; }
+    if (ax || ay) order.push([ax, ay]);
+    for (const [mx, my] of order) {
+      p.dir = dirName(mx, my); p.dx = mx; p.dy = my;
+      const went = tryAxis(s, p, mx, my, speed);
+      if (went) { p.moving = true; p.went = went; p.dir = dirName(went[0], went[1]); break; } // face the way you really move
     }
+    if (!p.moving) { [p.dx, p.dy] = order[0]; p.dir = dirName(p.dx, p.dy); }
     const now = idx(Math.round(p.x), Math.round(p.y));
     if (!p.moving) p.slide = null;
     else if (s.tileKind[now] === 'ice' || p.slide) p.slide = [p.dx, p.dy];
@@ -145,18 +139,19 @@ function movePlayer(s, p, inDx, inDy) {
 function placeOrFire(s, p) {
   const cx = Math.round(p.x), cy = Math.round(p.y);
   if (p.shots > 0) {
-    if (p.gunCd > 0) return; // short pause between shots so each one is a separate shot
+    if (p.gunCd > 0) return false; // short pause between shots so each one is a separate shot
     p.shots--; p.gunCd = C.GUN_COOLDOWN;
     s.bullets.push({ id: s.nextId++, x: p.x + p.dx * 0.3, y: p.y + p.dy * 0.3, dx: p.dx, dy: p.dy, owner: p.slot });
     s.events.push({ k: 'shot' });
     p.actK = 'shot'; p.actT = 14;
-    return;
+    return true;
   }
   const active = s.bombs.filter(b => b.owner === p.slot).length;
-  if (active >= p.maxBombs || bombAt(s, cx, cy) || s.grid[idx(cx, cy)] !== FLOOR) return;
+  if (active >= p.maxBombs || bombAt(s, cx, cy) || s.grid[idx(cx, cy)] !== FLOOR) return false;
   s.bombs.push({ id: s.nextId++, x: cx, y: cy, owner: p.slot, fuse: C.FUSE, range: p.range, vx: 0, vy: 0, conv: false });
-  s.events.push({ k: 'place' });
+  s.events.push({ k: 'place', slot: p.slot });
   p.actK = 'place'; p.actT = 14;
+  return true;
 }
 
 export function applyItem(p, type) {
@@ -377,6 +372,8 @@ export function step(s, inputs = {}) {
     if (p.invuln > 0) p.invuln--;
     if (p.actT > 0 && --p.actT === 0) p.actK = null;
     if (p.gunCd > 0) p.gunCd--;
+    const inp = inputs[p.slot] || { dx: 0, dy: 0, act: false };
+    if (inp.act) p.want = C.ACT_BUFFER; else if (p.want > 0) p.want--; // a press that comes a moment too early still counts
     if (p.jump) {
       p.jump.t++;
       const k = p.jump.t / C.JUMP_T;
@@ -385,9 +382,8 @@ export function step(s, inputs = {}) {
       if (p.jump.t >= C.JUMP_T) { p.x = p.jump.tx; p.y = p.jump.ty; p.lastTile = idx(p.x, p.y); p.jump = null; }
       continue;
     }
-    const inp = inputs[p.slot] || { dx: 0, dy: 0, act: false };
-    if (inp.act) placeOrFire(s, p);
-    movePlayer(s, p, inp.dx | 0, inp.dy | 0);
+    if (p.want > 0 && placeOrFire(s, p)) p.want = 0;
+    movePlayer(s, p, inp.dx | 0, inp.dy | 0, inp.ax | 0, inp.ay | 0);
     checkJelly(s, p);
     const i = idx(Math.round(p.x), Math.round(p.y));
     if (s.items[i]) { applyItem(p, s.items[i]); s.events.push({ k: 'pickup', item: s.items[i], slot: p.slot }); s.items[i] = null; }
@@ -452,7 +448,7 @@ export function snapshot(s) {
       slot: p.slot, name: p.name, char: p.char, outfit: p.outfit, x: r2(p.x), y: r2(p.y), dir: p.dir,
       moving: p.moving, alive: p.alive, deadT: p.deadT, shield: p.shield, invuln: p.invuln, shots: p.shots,
       maxBombs: p.maxBombs, range: p.range, speed: p.speed, kick: p.kick, jump: p.jump ? p.jump.t / C.JUMP_T : 0,
-      act: p.actK ? [p.actK, p.actT] : null,
+      act: p.actK ? [p.actK, p.actT] : null, slide: p.slide, went: p.went,
     })),
     closeNext: closingNext(s), wave: s.wave.warn ? [s.wave.side, s.wave.warn / C.WAVE_WARN] : null,
     ending: s.ending, winner: s.winner,
