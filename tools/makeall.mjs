@@ -82,15 +82,16 @@ const CHARS = {
     'golden martial-arts jacket with a red dragon pattern, red pants, red headband, no mask, no hood',
     'green-and-black striped shirt, black pants, yellow beanie, no mask',
   ]],
-  sprout: ['A cute round bean-shaped little monster with no separate neck (head and body are one soft blob), short stubby arms and feet, two big round eyes, a wide happy open-mouth smile with two tiny teeth, a few darker freckle spots, and a small two-leaf sprout growing on top of its head, soft squishy look', [
-    'bright green body with a light green belly, nothing else',
-    'make the body pink with a light pink belly and add a yellow bow next to the sprout',
-    'make the body blue with a light blue belly, add a white knit beanie and a white scarf',
-    'make the body orange with a cream belly, add a small straw hat with a green band',
-    'make the body snowy white, add a Santa hat and a blue scarf',
-    'make the body red-orange with a peach belly, add a black helmet with two small golden horns and a yellow belt',
-    'make the body yellow with a pale yellow belly, add a purple party hat and little purple stars on the body',
-    'make the body purple with a lavender belly, add a golden crown and a short golden cape',
+  // Replaces Sprout the monster in the game once her pictures exist.
+  bella: ['A graceful cheerful young woman ballerina with long loose blonde hair, mostly straight with soft gentle small waves, falling over her shoulders, light skin with rosy cheeks, blue eyes', [
+    'pink ballerina outfit: pink long-sleeved ballet bodice with a small satin bow, layered fluffy pink tulle tutu skirt, light pink tights, pink ballet slippers with ribbons around the ankles, a small pink satin bow in the hair',
+    'white swan ballerina outfit with soft feather details, white tutu, white tights, white ballet slippers, small silver tiara',
+    'lavender ballerina outfit with tiny sparkles, lavender tutu, white tights, lavender ballet slippers, flower crown',
+    'sky blue ballerina outfit with snowflake details, blue tutu, white tights, white ballet slippers, small crystal tiara',
+    'cozy dance practice outfit: pink wrap sweater, gray leggings, pink leg warmers, ballet slippers, hair in a loose ponytail',
+    'red holiday ballerina outfit with white fluffy trim, red tutu, white tights, red ballet slippers, Santa hat',
+    'mint green fairy ballerina outfit with leaf details, green tutu, white tights, small sparkly fairy wings',
+    'golden royal ballerina outfit, gold and cream tutu, cream tights, gold ballet slippers, small golden crown',
   ]],
 };
 
