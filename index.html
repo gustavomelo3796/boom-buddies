@@ -34,7 +34,10 @@
         <input id="codeInput" data-kb="code" data-kb-label="Room code:" maxlength="4" autocomplete="off" placeholder="CODE" class="code-input">
         <button id="joinBtn" class="btn orange">Join</button>
       </div>
-      <button id="soloBtn" class="btn ghost">Practice vs 3 bots</button>
+      <div class="row extra">
+        <button id="soloBtn" class="btn ghost">Practice vs 3 bots</button>
+        <button id="helpBtn" class="btn ghost">How to Play</button>
+      </div>
       <p id="homeMsg" class="msg"></p>
       <div id="iosTip" class="ios-tip hidden">📲 <b>Play full screen:</b> tap <b>Share</b> <span class="share-ic">⬆︎</span> then <b>“Add to Home Screen”</b>, and open Boom Buddies from your Home Screen. <button id="iosTipClose" class="tip-x">✕</button></div>
     </div>
@@ -58,6 +61,7 @@
       <div class="row bottom">
         <button id="leaveBtn" class="btn grey">Leave</button>
         <button id="charBtn" class="btn blue">Character</button>
+        <button id="lobbyHelpBtn" class="btn blue">How to Play</button>
         <button id="readyBtn" class="btn orange">Ready</button>
         <button id="startBtn" class="btn orange">Start!</button>
       </div>
@@ -80,6 +84,33 @@
       <div class="row bottom">
         <button id="charDone" class="btn orange">Done</button>
       </div>
+    </div>
+  </section>
+
+  <!-- HOW TO PLAY -->
+  <section id="help" class="screen">
+    <div class="panel help-panel">
+      <div class="ribbon">How to Play</div>
+      <div class="help-top">
+        <div class="help-tabs">
+          <button class="opt" data-tab="arenas">Arenas</button>
+          <button class="opt" data-tab="items">Power-ups</button>
+          <button class="opt" data-tab="basics">Basics</button>
+        </div>
+        <button id="helpDone" class="btn orange small">Back</button>
+      </div>
+      <div class="help-page" data-page="arenas">
+        <div class="help-arenas"></div>
+        <div class="help-show">
+          <div class="demo"><canvas></canvas></div>
+          <div class="demo-text"></div>
+        </div>
+      </div>
+      <div class="help-page" data-page="items">
+        <p class="odds"></p>
+        <div class="help-items"></div>
+      </div>
+      <div class="help-page" data-page="basics"><div class="help-basics"></div></div>
     </div>
   </section>
 

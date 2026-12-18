@@ -101,7 +101,11 @@ export function createGuestView(slot) {
       return [alias.get(q[0]) ?? q[0], u && v ? mix(u[1], v[1]) : q[1], u && v ? mix(u[2], v[2]) : q[2], q[3], q[4]];
     });
     for (const g of ghosts) bombs.push([g.id, g.x, g.y, FUSE - (now - g.t0) / TICK, slot]);
-    return { ...latest, players, bombs };
+    const bullets = latest.bullets.map(q => {
+      const u = a.bullets.find(z => z[0] === q[0]), v = b.bullets.find(z => z[0] === q[0]);
+      return u && v ? [q[0], mix(u[1], v[1]), mix(u[2], v[2]), q[3], q[4]] : q;
+    });
+    return { ...latest, players, bombs, bullets };
   }
 
   return { add, tick, view, reset, /** True when the host's "bomb placed" is one we already played. */ heard: () => quiet > 0 && !!quiet-- };

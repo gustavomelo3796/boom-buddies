@@ -126,12 +126,12 @@ test('gun: action fires instead of bomb, 2 shots then back to bombs; shot kills,
   s.players[1].x = 7; s.players[1].y = 1;
   place(s, 0);
   assert.equal(s.bombs.length, 0); assert.equal(p.shots, 1);
-  run(s, 20);
+  run(s, 35);
   assert.equal(s.players[1].alive, false, 'shot kills');
   // brick
   s.grid[I(1, 5)] = BRICK; s.hidden[I(1, 5)] = 'kick';
   p.x = 1; p.y = 3; p.dx = 0; p.dy = 1; p.dir = 'down';
-  place(s, 0); run(s, 10);
+  place(s, 0); run(s, 20);
   assert.equal(s.grid[I(1, 5)], FLOOR); assert.equal(s.items[I(1, 5)], 'kick');
   assert.equal(p.shots, 0);
   place(s, 0);
@@ -158,8 +158,20 @@ test('gun shot detonates a bomb it hits and is stopped by pillars', () => {
   const p = s.players[0]; p.shots = 1; p.dx = 1; p.dy = 0;
   s.bombs.push({ id: 5, x: 5, y: 1, owner: 2, fuse: 100, range: 1, vx: 0, vy: 0 });
   s.players.slice(1).forEach(o => { o.x = 13; o.y = 11; });
-  place(s, 0); run(s, 15);
+  place(s, 0); run(s, 25);
   assert.equal(s.bombs.length, 0);
+});
+
+test('gun: a shot from 6 squares away leaves time to step aside, up close it does not', () => {
+  const dodge = (gap, react) => {
+    const s = emptyRound(), p = s.players[0], o = s.players[1]; p.shots = 1; p.dx = 1; p.dy = 0; p.dir = 'right';
+    o.x = 1 + gap; o.y = 1; s.players[2].x = 13; s.players[2].y = 11;
+    place(s, 0);
+    for (let t = 0; t < 90; t++) step(s, t >= react ? { 1: { dx: 0, dy: 1 } } : {});
+    return o.alive;
+  };
+  assert.equal(dodge(6, 18), true); // 0.3 s to react
+  assert.equal(dodge(2, 18), false);
 });
 
 test('timer: 3:00 then OVERTIME 0:30 then blocks fall and crush players', () => {
@@ -268,4 +280,14 @@ test('lava: vent fires a cross flame that kills', () => {
   s.tick = C.VENT_CYCLE - 1;
   step(s);
   assert.equal(s.players[0].alive, false);
+});
+
+test('toy: standing a little off the middle of the belt still carries you; walking off works', () => {
+  const s = emptyRound(), p = s.players[0]; s.players[1].x = 13; s.players[1].y = 11;
+  for (let x = 1; x <= 11; x++) s.tileKind[I(x, 3)] = 'conveyor', s.tileDir[I(x, 3)] = 'right';
+  p.x = 1; p.y = 2.96; run(s, 100);
+  assert.equal(p.y, 3); assert.ok(p.x > 2.9, 'x ' + p.x);
+  p.x = 3;
+  for (let t = 0; t < 30; t++) step(s, { 0: { dx: 0, dy: 1 } });
+  assert.ok(p.y > 3.9, 'y ' + p.y);
 });

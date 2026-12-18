@@ -1,4 +1,4 @@
-// Impact effects for the 3D board: flash, shock ring, sparks, smoke, scorch marks, sparkles and a light screen shake.
+// Impact effects for the 3D board: flash, shock ring, sparks, smoke, scorch marks, sparkles. The camera never shakes: it gave players a headache.
 // Every particle is one soft quad; all of them are drawn in two calls (standing ones facing the camera, flat ones on the floor).
 const MAX = 520, FLAT_MAX = 260;
 
@@ -16,7 +16,6 @@ void main(){ float r = length(vP), a;
   if (a < .004) discard; gl_FragColor = vC * a; }`;
 
 export function makeFx(T, scene) {
-  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const layer = (flat, max, order) => {
     const g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(1, 1);
     g.index = q.index; g.setAttribute('position', q.attributes.position);
@@ -35,15 +34,15 @@ export function makeFx(T, scene) {
     const [r, g, b] = rgb(h), n = L.n++;
     L.pos.setXYZW(n, x, y, z, size); L.col.setXYZW(n, r * alpha, g * alpha, b * alpha, alpha * solid); L.ext.setXYZ(n, rot, stretch, kind);
   };
-  let parts = [], shakes = [], thin = 1; const marks = new Map();
+  let parts = [], thin = 1; const marks = new Map();
   const R = (a, b) => a + Math.random() * (b - a);
   const add = o => { if (parts.length < 900) parts.push(o); };
   // p: { t0, life, delay, x,y,z, vx,vy,vz, g (gravity), s0,s1 (size), h (colour), h2, a (alpha), solid, kind, streak }
 
   return {
-    clear() { parts = []; shakes = []; marks.clear(); },
-    /** A bomb went off here. near: 0..1, how close to the player on this device. */
-    blast(x, z, time, near) {
+    clear() { parts = []; marks.clear(); },
+    /** A bomb went off here. */
+    blast(x, z, time) {
       add({ t0: time, life: 0.16, x, y: 0.6, z, s0: 3.2, s1: 4.6, h: '#fff6d0', a: 0.95 });
       add({ t0: time, life: 0.3, x, y: 0.5, z, s0: 2.4, s1: 3.4, h: '#ff9a2a', a: 0.6 });
       add({ t0: time, life: 0.34, x, y: 0.05, z, s0: 0.6, s1: 4.4, h: '#ffe9b0', a: 0.85, kind: 2, floor: true });
@@ -55,7 +54,6 @@ export function makeFx(T, scene) {
         const a = R(0, 6.28), d = R(0.1, 0.7);
         add({ t0: time + R(0.12, 0.34), life: R(0.7, 1.2), x: x + Math.cos(a) * d, y: 0.3, z: z + Math.sin(a) * d, vx: Math.cos(a) * 0.35, vy: R(0.7, 1.3), vz: Math.sin(a) * 0.35, s0: 0.5, s1: R(1.1, 1.6), h: '#4a4450', h2: '#b9b3bd', a: 0.42, solid: 1 });
       }
-      if (!calm) shakes.push({ t0: time, amp: 0.045 + 0.075 * near });
     },
     /** Fire covered this square: leave a dark mark that slowly fades. */
     scorch(i, x, z, time) { marks.set(i, { x, z, t0: time, s: R(0.95, 1.2), r: R(0, 6.28) }); },
@@ -74,11 +72,10 @@ export function makeFx(T, scene) {
       for (let k = 0; k < 12 * thin; k++) { const a = R(0, 6.28), v = R(1.5, 3.5); add({ t0: time, life: R(0.3, 0.6), x, y: 0.7, z, vx: Math.cos(a) * v, vy: R(0.5, 3), vz: Math.sin(a) * v, g: 8, s0: 0.3, s1: 0.05, h: '#c9f8ff', a: 1, kind: 3 }); }
     },
     /** Someone was knocked out. */
-    knock(x, z, time, me) {
+    knock(x, z, time) {
       add({ t0: time, life: 0.14, x, y: 0.7, z, s0: 2.6, s1: 3, h: '#ffffff', a: 0.9 });
       add({ t0: time, life: 0.4, x, y: 0.7, z, s0: 0.6, s1: 3, h: '#ffffff', a: 0.9, kind: 2 });
       for (let k = 0; k < 10 * thin; k++) { const a = k / 10 * 6.28; add({ t0: time, life: R(0.4, 0.7), x, y: 0.8, z, vx: Math.cos(a) * 2.4, vy: R(1, 3), vz: Math.sin(a) * 2.4, g: 7, s0: 0.5, s1: 0.1, h: k % 2 ? '#ffe25a' : '#ffffff', a: 1, kind: 3 }); }
-      if (!calm) shakes.push({ t0: time, amp: me ? 0.15 : 0.06 });
     },
     /** A bomb was put down: a small ring of dust. */
     land(x, z, time) {
@@ -91,13 +88,6 @@ export function makeFx(T, scene) {
     },
     /** Dust behind fast feet. */
     step(x, z, time) { add({ t0: time, life: 0.35, x: x + R(-0.08, 0.08), y: 0.08, z, vy: 0.4, s0: 0.16, s1: 0.4, h: '#f3eee2', a: 0.45, solid: 1 }); },
-    /** How far the camera is knocked about right now: [sideways, up]. */
-    shake(time) {
-      let x = 0, y = 0;
-      shakes = shakes.filter(s => time - s.t0 < 0.36);
-      for (const s of shakes) { const t = Math.max(0, time - s.t0), k = s.amp * Math.pow(1 - t / 0.36, 2); x += Math.sin(t * 95 + s.t0 * 7) * k; y += Math.cos(t * 78 + s.t0 * 5) * k; }
-      const m = Math.min(1, 0.17 / Math.max(1e-6, Math.hypot(x, y))); return [x * m, y * m];
-    },
     update(time, quality) {
       thin = quality ? 1 : 0.5; up.n = flat.n = 0;
       for (const [i, m] of marks) {

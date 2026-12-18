@@ -124,6 +124,10 @@ export function movePlayer(s, p, inDx, inDy, ax = 0, ay = 0) {
     const now = idx(Math.round(p.x), Math.round(p.y));
     if (!p.moving) p.slide = null;
     else if (s.tileKind[now] === 'ice' || p.slide) p.slide = [p.dx, p.dy];
+    if (p.slide && s.tileKind[now] !== 'ice') { // off the ice: the slide ends in the middle of the first normal square
+      const k = p.dx ? 'x' : 'y', c = Math.round(p[k]);
+      if ((p[k] - c) * (p.dx || p.dy) >= -1e-6) { p[k] = c; p.slide = null; }
+    }
   }
   // Conveyor belts drift the player without changing where they face.
   const cur = idx(Math.round(p.x), Math.round(p.y));
@@ -133,6 +137,10 @@ export function movePlayer(s, p, inDx, inDy, ax = 0, ay = 0) {
     const crossing = p.moving && (cdx ? p.dy : p.dx) !== 0;
     const middle = Math.abs(cdx ? p.y - Math.round(p.y) : p.x - Math.round(p.x)) < 1e-6;
     if (!crossing && middle) tryAxis(s, p, cdx, cdy, C.CONVEYOR_SPEED);
+    else if (!p.moving) { // standing a little off the middle: the belt draws you in, then carries you
+      const k = cdx ? 'y' : 'x', off = Math.round(p[k]) - p[k];
+      p[k] = Math.abs(off) <= C.CONVEYOR_SPEED ? Math.round(p[k]) : p[k] + Math.sign(off) * C.CONVEYOR_SPEED;
+    }
   }
 }
 

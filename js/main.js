@@ -11,6 +11,7 @@ import { viewSize, insets, applyRotation, setupFullscreen, setupIosTip } from '.
 import { setupKeyboard } from './keyboard.js';
 import { createGuestView } from './predict.js';
 import { unlockAudio, sfx, music, isMuted, setMuted } from './audio.js';
+import { createHelp } from './help.js';
 import { hostRoom, joinRoom } from './net.js';
 
 const $ = id => document.getElementById(id);
@@ -29,12 +30,13 @@ function show(id) {
     const el = $(id); el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
     if (id === 'game' || current === 'game') { const w = $('wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); }
   }
+  if (id !== 'help') help?.close();
   current = id;
   $('muteBtn').classList.toggle('in-game', id === 'game');
   input.setEnabled(id === 'game');
   updateRotate();
 }
-let current = 'home';
+let current = 'home', help = null;
 let toastTimer = 0;
 function toast(msg, ms = 2500) {
   const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
@@ -279,6 +281,17 @@ addEventListener('bb-art', () => {
   clearTimeout(artTimer);
   artTimer = setTimeout(() => { if (current === 'chars') openChars(); else if (current === 'lobby') renderLobby(); }, 150);
 });
+
+// ---------- HOW TO PLAY ----------
+const openHelp = () => {
+  sfx('click');
+  help ||= createHelp({ root: $('help'), canvas3D: $('view3d'), profile, click: () => sfx('click') });
+  show('help');
+  const a = lobby && lobby.settings.arena;
+  help.open(a && a !== 'random' ? a : null);
+};
+$('helpBtn').onclick = $('lobbyHelpBtn').onclick = openHelp;
+$('helpDone').onclick = () => { sfx('click'); show(lobby ? 'lobby' : 'home'); if (lobby) renderLobby(); };
 
 // ---------- CHARACTER SELECT ----------
 let previewRaf = 0;
@@ -651,10 +664,10 @@ const warmSnap = id => {
   return s;
 };
 setInterval(() => {
-  if (current === 'game' || document.hidden) return;
+  if (current === 'game' || current === 'help' || document.hidden) return;
   const pick = lobby && lobby.settings && lobby.settings.arena, all = ARENAS.map(a => a.id);
   if (!gw) resizeGame();
-  warm3D(pick && pick !== 'random' ? [pick] : all, gw, gh, boardRect(), warmSnap, () => current !== 'game');
+  warm3D(pick && pick !== 'random' ? [pick] : all, gw, gh, boardRect(), warmSnap, () => current !== 'game' && current !== 'help');
 }, 700);
 
 function guestTick(now) {

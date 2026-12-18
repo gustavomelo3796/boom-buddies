@@ -184,7 +184,7 @@ html.compact .soon-box { width: 60px; height: 64px; font-size: 30px; }
 html.compact .home-panel { width: min(calc(96 * var(--vw, 1vw)), 820px); display: grid; grid-template-columns: 1.1fr 1fr; grid-template-areas: "logo form" "crew form"; column-gap: 18px; align-items: center; padding: 18px 18px 12px; }
 html.compact .home-panel .logo { grid-area: logo; font-size: 40px; }
 html.compact .home-panel #homeCrew { grid-area: crew; max-width: 100%; }
-html.compact .home-panel .field, html.compact .home-panel .row, html.compact .home-panel .join-box, html.compact .home-panel #soloBtn, html.compact .home-panel .msg { grid-column: 2; }
+html.compact .home-panel .field, html.compact .home-panel .row, html.compact .home-panel .join-box, html.compact .home-panel .row.extra, html.compact .home-panel .msg { grid-column: 2; }
 html.compact .home-panel .field { margin-top: 0; }
 html.compact .home-panel .row { margin: 6px 0; }
 html.compact .home-panel .btn { min-width: 0; padding: 4px 16px; font-size: 18px; }
@@ -297,3 +297,46 @@ html.compact .result.live .result-panel { min-width: 0; width: 360px; }
 @keyframes wipeShow { from, to { visibility: visible; } }
 @keyframes wipe { from { width: 0; height: 0; margin: 0; } to { width: 240vmax; height: 240vmax; margin: -120vmax; } }
 @media (prefers-reduced-motion: reduce) { .banner.pop, .banner.big.pop, .result-panel, .screen.enter > .panel { animation: none; } .wipe.go { animation: none; } }
+
+/* ---------- how to play ---------- */
+.row.extra { margin: 6px 0 0; }
+.row.extra .btn.ghost { margin: 0; }
+.help-panel { width: min(calc(96 * var(--vw, 1vw)), 940px); padding: 40px 20px 18px; }
+.help-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.help-tabs { display: flex; gap: 8px; }
+.help-tabs .opt { font-size: 18px; padding: 3px 18px; }
+.help-arenas { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 12px; }
+.help-show { display: flex; gap: 16px; align-items: center; }
+.demo { flex: 1.35; min-width: 0; height: 330px; border-radius: 18px; overflow: hidden; border: 4px solid #fff; background: center / cover #5b8fd9; box-shadow: 0 5px 0 rgba(20,50,120,.45); }
+.demo canvas { width: 100%; height: 100%; display: block; }
+.demo-text { flex: 1; font-size: 18px; font-weight: 600; line-height: 1.3; }
+.demo-text b { font-size: 28px; font-weight: 800; color: #ffe27a; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.demo-text p { margin: 8px 0 0; }
+.odds { text-align: center; margin: 0 0 10px; font-size: 19px; font-weight: 600; }
+.odds b { color: #ffe27a; }
+.help-items, .help-basics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.help-item { display: flex; gap: 12px; align-items: center; background: rgba(10,30,90,.24); border-radius: 16px; padding: 8px 12px; }
+.help-item canvas { width: 64px; height: 64px; flex: none; }
+.help-item .ic { font-size: 36px; width: 48px; text-align: center; flex: none; }
+.help-item b { font-size: 19px; }
+.help-item small { font-weight: 800; color: #ffe27a; font-size: 14px; margin-left: 4px; white-space: nowrap; }
+.help-item p { margin: 0; font-size: 15px; line-height: 1.25; }
+html.compact .help-panel { padding: 22px 14px 10px; }
+html.compact .help-panel .ribbon { font-size: 15px; padding: 0 20px; }
+html.compact .help-top { margin-bottom: 6px; }
+html.compact .help-tabs .opt { font-size: 14px; padding: 1px 12px; }
+html.compact .help-arenas { margin-bottom: 8px; flex-wrap: nowrap; gap: 6px; }
+html.compact .demo { height: 206px; }
+html.compact .demo-text { font-size: 14px; }
+html.compact .demo-text b { font-size: 20px; line-height: 1; }
+html.compact .odds { font-size: 14px; margin-bottom: 4px; }
+html.compact .help-items, html.compact .help-basics { gap: 6px; }
+html.compact .help-item { padding: 5px 8px; gap: 8px; }
+html.compact .help-item canvas { width: 46px; height: 46px; }
+html.compact .help-item .ic { font-size: 26px; width: 32px; }
+html.compact .help-item b { font-size: 15px; line-height: 1.1; }
+html.compact .help-item small { font-size: 12px; }
+html.compact .help-item p { font-size: 12px; line-height: 1.2; }
+html.narrow .help-show { flex-direction: column; align-items: stretch; }
+html.narrow .demo { flex: none; }
+html.narrow .help-items, html.narrow .help-basics { grid-template-columns: 1fr; }

@@ -194,8 +194,7 @@ function follow(snap, dt, playing, time) {
   }
   const e = 1 - Math.exp(-dt * (champ ? 3 : 1.5));
   B.focus.lerp(B.v.set(fx, 0, fz), e); B.zoom += (zoom - B.zoom) * e;
-  const [sx, sy] = B.fx.shake(time);
-  place(B.v.set(B.focus.x + sx, 0, B.focus.z + sy), B.fit.dist / B.zoom);
+  place(B.v.copy(B.focus), B.fit.dist / B.zoom);
 }
 
 // ---------- every frame ----------
@@ -209,9 +208,10 @@ export function render3D(cw, ch, rect, view) {
   if (snap.tick === 0 && B.tick !== 0) { // round starts: begin close to your own character, then pull back
     const me = snap.players.find(p => p.slot === view.meSlot); B.focus.set(me ? me.x : 7, 0, me ? me.y : 6); B.zoom = 2.1; B.party = 0;
   }
-  B.down = view.result === 'below' ? 1.1 : view.result ? 0.5 : 0; B.side = view.result === 'side'; B.tick = snap.tick; B.me = snap.players.find(p => p.slot === view.meSlot);
+  B.down = view.result === 'below' ? 1.1 : view.result ? 0.5 : 0; B.side = view.result === 'side'; B.tick = snap.tick;
   const fit = fit3D(cw, ch, rect);
-  follow(snap, dt, view.playing, time);
+  if (view.look) place(B.v.set(view.look.x, 0, view.look.z), fit.dist / view.look.zoom); // a fixed picture (How to Play)
+  else follow(snap, dt, view.playing, time);
   B.fireMat.uniforms.uT.value = time % 1000;
   updateGrid(snap, time); updateFire(snap, time); updateItems(snap, time); updateBombs(snap, time); updatePlayers(snap, view); updateSmall(snap, view); B.fx.update(time, quality);
   if (!view.dry) { R.render(scene, cam); warmed.add(B.arena); }
@@ -334,7 +334,7 @@ function updateBombs(snap, time) {
   }
   for (const [id, b] of B.bombs) if (!seen.has(id)) {
     const x = Math.round(b.grp.position.x), z = Math.round(b.grp.position.z - 0.06);
-    if (snap.flames.includes(z * W + x)) B.fx.blast(x, z, time, B.me ? Math.max(0, 1 - (Math.abs(B.me.x - x) + Math.abs(B.me.y - z)) / 10) : 0.3);
+    if (snap.flames.includes(z * W + x)) B.fx.blast(x, z, time);
     scene.remove(b.grp); b.mat.dispose(); b.spark.material.dispose(); B.bombs.delete(id);
   }
 }
@@ -423,4 +423,4 @@ function tuneQuality(dt) {
   if (slow > 2.5 && quality > 0) setQuality(quality - 1);
 }
 function setQuality(q) { quality = q; slow = 0; if (B) B.sun.castShadow = q > 0; }
-export const debug3D = { setQuality, get state() { return { ready, failed, quality, dprNow, warmed: [...warmed], mem: R && { ...R.info.memory }, calls: R?.info.render.calls, tris: R?.info.render.triangles, zoom: B?.zoom }; } };
+export const debug3D = { setQuality, get state() { return { cam: cam && cam.position.toArray(), ready, failed, quality, dprNow, warmed: [...warmed], mem: R && { ...R.info.memory }, calls: R?.info.render.calls, tris: R?.info.render.triangles, zoom: B?.zoom }; } };
