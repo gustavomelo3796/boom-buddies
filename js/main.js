@@ -7,13 +7,14 @@ import { CHARACTERS, SLOT_COLORS, drawCharacter, drawPortrait, pictureOutfits } 
 import { drawWorld, drawHud, drawHudPhone, drawItem } from './render/draw.js';
 import { init3D, warm3D, has3D, is3D, groundColor, render3D, fit3D, debug3D } from './render/board3d.js';
 import { createInput, isTouch } from './input.js';
-import { viewSize, insets, edgeColor, applyRotation, setupFullscreen, setupIosTip } from './phone.js';
+import { viewSize, insets, edgeColor, applyRotation, setupFullscreen, setupIosTip, setupTurnTip } from './phone.js';
 import { setupKeyboard } from './keyboard.js';
 import { createGuestView } from './predict.js';
 import { unlockAudio, sfx, music, isMuted, setMuted } from './audio.js';
 import { createHelp } from './help.js';
 import { loadControls, toPixels, placeControls, createControlsEditor } from './controls.js';
 import { hostRoom, joinRoom } from './net.js';
+import { VERSION, setupUpdates } from './update.js';
 
 const $ = id => document.getElementById(id);
 const TPS = C.TPS;
@@ -583,6 +584,9 @@ addEventListener('orientationchange', () => setTimeout(() => { resizeGame(); upd
 resizeGame();
 setupFullscreen();
 setupIosTip($('iosTip'), $('iosTipClose'));
+setupTurnTip($('turnTip'), $('turnTipClose'));
+$('version').textContent = 'Version ' + VERSION;
+setupUpdates(() => current === 'home' && !lobby && $('joinBox').classList.contains('hidden') && !$('homeMsg').textContent, () => toast('New version! Updating…', 9000));
 setupKeyboard([$('nameInput'), $('codeInput')]);
 
 // sound on/off

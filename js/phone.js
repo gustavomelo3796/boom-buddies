@@ -12,9 +12,9 @@ export function applyRotation() {
   if (need) {
     Object.assign(app.style, { width: tall() + 'px', height: innerWidth + 'px', left: innerWidth + 'px', top: '0px' });
   } else {
-    Object.assign(app.style, { width: '', height: '', left: '', top: '' });
+    Object.assign(app.style, { width: '', height: gap() ? tall() + 'px' : '', left: '', top: '' });
   }
-  document.documentElement.classList.toggle('tall', rotated && gap() > 0);
+  document.documentElement.classList.toggle('tall', gap() > 0);
   document.documentElement.style.setProperty('--tall', tall() + 'px');
   const v = viewSize(), z = insets();
   document.documentElement.style.setProperty('--sl', z.left + 'px'); document.documentElement.style.setProperty('--sr', z.right + 'px');
@@ -28,13 +28,15 @@ export const isRotated = () => rotated;
 
 // Size of the app in its own (always landscape on phones) coordinates.
 export function viewSize() {
-  return rotated ? { w: tall(), h: innerWidth } : { w: innerWidth, h: innerHeight };
+  return rotated ? { w: tall(), h: innerWidth } : { w: innerWidth, h: tall() };
 }
 // Opened from an iPhone's Home Screen, the page is told a height without the status bar although it covers the whole screen:
 // the difference showed as an empty strip. Use the real height there.
 // The page itself must be that tall too (html.tall in the CSS): iPhones draw nothing outside the page.
 function gap() {
-  const g = isIOS() && isStandalone() ? screen.height - innerHeight : 0;
+  if (!isIOS() || !isStandalone()) return 0;
+  const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height);
+  const g = (innerHeight > innerWidth ? long : short) - innerHeight;
   return g > 0 && g <= 70 ? g : 0;
 }
 const tall = () => innerHeight + gap();
@@ -64,7 +66,7 @@ export function insets() {
   const cs = getComputedStyle(probe);
   const t = parseFloat(cs.paddingTop) || 0, r = parseFloat(cs.paddingRight) || 0, b = parseFloat(cs.paddingBottom) || 0, l = parseFloat(cs.paddingLeft) || 0;
   // turned 90° clockwise: the top of the phone (clock, camera) is the left side of the game
-  return rotated ? { top: r, right: Math.max(b, gap()), bottom: l, left: t } : { top: t, right: r, bottom: b, left: l };
+  return rotated ? { top: r, right: Math.max(b, gap()), bottom: l, left: t } : { top: t, right: r, bottom: Math.max(b, gap()), left: l };
 }
 
 export const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -88,6 +90,14 @@ export function setupIosTip(tip, closeBtn) {
   if (!isIOS() || isStandalone()) return; // shown every time the link is opened in Safari
   tip.classList.remove('hidden');
   closeBtn.onclick = () => tip.classList.add('hidden');
+}
+
+// The clock and battery can't be hidden by a website, but an iPhone hides them itself when it is really held sideways.
+export function setupTurnTip(tip, closeBtn) {
+  let closed = false;
+  const show = () => tip.classList.toggle('hidden', closed || !rotated || !isIOS() || !isStandalone());
+  closeBtn.onclick = () => { closed = true; show(); };
+  addEventListener('resize', () => setTimeout(show, 200)); show();
 }
 
 addEventListener('resize', applyRotation);

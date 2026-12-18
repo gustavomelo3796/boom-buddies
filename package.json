@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "pretest": "node tools/version.mjs",
     "test": "node --test tests/",
     "serve": "node tools/serve.mjs"
   }
