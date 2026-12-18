@@ -738,10 +738,10 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
   const b2 = (Math.cos(2 * ph) + 1) / 2;
   bob = b2 * h * (run ? 0.045 : 0.03) * m;
   sy = 1 + (b2 - 0.5) * 0.04 * m; sx = 1 - (b2 - 0.5) * 0.025 * m;
-  rot = side ? face * (run ? 0.13 : 0.055) * m : Math.sin(ph) * (run ? 0.06 : 0.04) * m;
+  rot = side ? face * (run ? 0.13 : 0.055) * m : Math.sin(ph) * (run ? 0.035 : 0.025) * m;
   // the head follows the body a moment later
-  headY = (Math.cos(2 * ph - 1.1) + 1) / 2 * h * 0.016 * m;
-  headRot = (side ? 0 : Math.sin(ph - 0.6) * 0.05) * m;
+  headY = (Math.cos(2 * ph - 1.1) + 1) / 2 * h * 0.008 * m;
+  headRot = 0; // head stays lined up with the body (a separate tilt looked disconnected)
   // standing still: breathing and a gentle weight shift
   const idle = 1 - m;
   if (idle > 0) {
@@ -749,12 +749,11 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
     sx *= 1 - br * 0.6; sy *= 1 + br;
     rot += Math.sin(t * 1.3) * 0.02 * idle;
     headY += (Math.sin(t * 2.4 - 0.7) + 1) * h * 0.004 * idle;
-    headRot += Math.sin(t * 1.3 - 0.5) * 0.025 * idle;
   }
   // quick turn when changing direction
   if (opts.turn != null && opts.turn < 1) {
     const k = ease(opts.turn);
-    sx *= 0.55 + 0.45 * k; bob += Math.sin(Math.PI * k) * h * 0.03;
+    sx *= 0.8 + 0.2 * k; bob += Math.sin(Math.PI * k) * h * 0.03;
   }
   const act = opts.act;
   if (act && act[0] === 'place') { // dip down, put the bomb down, come back up
@@ -775,7 +774,6 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
     const fx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
     dx = -fx * c * size * 0.14; rot -= fx * 0.12 * c;
     if (!fx) sy *= 1 - 0.06 * c;
-    headRot -= fx * 0.1 * c;
   }
   if (opts.dead != null) { // knocked back, fall over, fade away
     const k = opts.dead;
