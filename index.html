@@ -37,6 +37,7 @@
       <div class="row extra">
         <button id="soloBtn" class="btn ghost">Practice vs 3 bots</button>
         <button id="helpBtn" class="btn ghost">How to Play</button>
+        <button id="controlsBtn" class="btn ghost hidden">🎮 Controller</button>
       </div>
       <p id="homeMsg" class="msg"></p>
       <div id="iosTip" class="ios-tip hidden">📲 <b>Play full screen:</b> tap <b>Share</b> <span class="share-ic">⬆︎</span> then <b>“Add to Home Screen”</b>, and open Boom Buddies from your Home Screen. <button id="iosTipClose" class="tip-x">✕</button></div>
@@ -112,6 +113,22 @@
       </div>
       <div class="help-page" data-page="basics"><div class="help-basics"></div></div>
     </div>
+  </section>
+
+  <!-- CONTROLLER SETTINGS (phones) -->
+  <section id="controls" class="screen">
+    <div class="mock"></div>
+    <div class="pad">
+      <h2>Controller Settings</h2>
+      <p class="tip"></p>
+      <div class="sizes">
+        <div data-size="stick"><span>Joystick size</span><button data-d="-1" aria-label="Smaller joystick">−</button><b></b><button data-d="1" aria-label="Bigger joystick">+</button></div>
+        <div data-size="act"><span>Bomb size</span><button data-d="-1" aria-label="Smaller bomb button">−</button><b></b><button data-d="1" aria-label="Bigger bomb button">+</button></div>
+      </div>
+      <div class="row"><button class="btn grey small cancel">Cancel</button><button class="btn blue small reset">Reset</button><button class="btn orange small save">Save</button></div>
+    </div>
+    <div class="stick"><div class="knob"></div></div>
+    <button class="act"><span>💣</span></button>
   </section>
 
   <!-- GAME -->

@@ -1,4 +1,4 @@
-import { W, H, FLOOR, WALL, BRICK, SPAWNS, ITEM_CHANCE, ITEM_WEIGHTS } from './constants.js';
+import { W, H, FLOOR, WALL, BRICK, SPAWNS, ITEM_CHANCE, ITEM_WEIGHTS, PET_COLORS } from './constants.js';
 import { createRng } from './rng.js';
 import { getArena } from './arenas.js';
 
@@ -36,7 +36,10 @@ export function generateMap(arenaId, seed) {
     if (safe.has(i) || specialSet.has(i)) continue;
     if (rand() < arena.density) {
       grid[i] = BRICK;
-      if (rand() < ITEM_CHANCE) hidden[i] = pickItem(rand());
+      if (rand() < ITEM_CHANCE) {
+        hidden[i] = pickItem(rand());
+        if (hidden[i] === 'pet') hidden[i] += Math.floor(rand() * PET_COLORS); // 'pet0'..'pet4': which rabbit
+      }
     }
   }
   return { w: W, h: H, grid, hidden, special };

@@ -136,7 +136,10 @@ export function sfx(kind, { mine = true, n = 1 } = {}) {
     case 'wave': duck(0.35, 0.6); noise(1.1, 0.55, 1400); noise(0.6, 0.25, 5000, 0.15, null, null, 'highpass'); tone(110, 0.5, 'sine', 0.3, 50); break;
     case 'wavewarn': [0, 1, 2, 3, 3.33, 3.66].forEach((d, i) => tone(i > 2 ? 880 : 660, 0.12, 'square', 0.1, null, d)); noise(1.9, 0.12, 900); break;
     case 'vent': noise(0.55, 0.28, 1500); tone(95, 0.35, 'sine', 0.25, 190); for (let i = 0; i < 3; i++) tone(rnd(160, 260), 0.07, 'sine', 0.14, rnd(380, 520), 0.15 + i * 0.1); break; // gush and blobs
-    case 'overtime': [440, 440, 660].forEach((f, i) => tone(f, 0.15, 'square', 0.15, null, i * 0.18)); break;
+    case 'petdie': duck(0.5, 0.35); tone(900, 0.1, 'square', 0.14, 1400); tone(1300, 0.35, 'triangle', 0.22, 300, 0.1); noise(0.12, 0.2, 1800, 0.02); break;
+    case 'shieldend': tone(1100, 0.35, 'sine', mine ? 0.18 : 0.06, 420); break;
+    case 'hurry': [0, 0.16, 0.32].forEach(d => tone(740, 0.1, 'square', 0.13, null, d)); break;
+    case 'closing': [440, 440, 660].forEach((f, i) => tone(f, 0.15, 'square', 0.15, null, i * 0.18)); break;
     case 'count': tone(660, 0.12, 'square', 0.15); break;
     case 'go': tone(990, 0.3, 'square', 0.18); break;
     case 'win': [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'square', 0.14, null, i * 0.12)); break;
@@ -207,7 +210,7 @@ function startMusic(m) {
   }, 40);
 }
 
-/** 'menu', 'game', 'fast' (overtime) or null to stop. */
+/** 'menu', 'game', 'fast' (deathmatch) or null to stop. */
 export function music(m) {
   wanted = m;
   if (!m) { clearInterval(timer); timer = 0; mode = null; return; }

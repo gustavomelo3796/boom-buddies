@@ -1,13 +1,14 @@
 // The match drawn as a real 3D board (Three.js): blocks with light and shadows, a tilted camera that follows the action.
 // Characters are real 3D figures (people3d.js); their pictures are used instead if one can't be built. If 3D can't start, main.js keeps using the 2D board.
-import { W, H, FUSE } from '../game/constants.js';
+import { W, H, FUSE, SHIELD_WARN } from '../game/constants.js';
 import { SLOT_COLORS, CHARACTERS } from './characters.js';
 import { paintPlayer, specialTiles } from './draw.js';
-import { drawItemIcon, ITEM_COLORS } from './icons.js';
+import { drawItemIcon, ITEM_COLORS, itemKind } from './icons.js';
 import { setThree, rand, lam, color, tex, roundBox, lying, instances, put } from './kit3d.js';
 import { makeTheme } from './themes3d.js';
 import { makeFx } from './fx3d.js';
 import { makePerson, posePerson } from './people3d.js';
+import { makePet, posePet, hopOf } from './pet3d.js';
 
 const THREE_URL = 'https://unpkg.com/three@0.170.0/build/three.module.min.js';
 const ELEV = 62 * Math.PI / 180;       // camera height angle
@@ -22,6 +23,9 @@ export function has3D(arenaId) {
   if (arenaId !== B.arena) try { useArena(arenaId); } catch (e) { console.warn('3D arena failed, using the 2D board.', e); failed = true; }
   return !failed;
 }
+
+/** 3D works here (whatever arena is showing). */
+export const is3D = () => ready && !failed;
 
 /** Loads the 3D library and prepares the board. Safe to call early; the 2D board stays in use if 3D is not available. */
 export async function init3D(cv) {
@@ -85,6 +89,23 @@ function personFor(m, p) {
   try { m.person = makePerson(T, CHARACTERS[p.char % CHARACTERS.length].id, p.outfit); scene.add(m.person.root); } catch (e) { console.warn('3D figure failed, using the picture.', e); }
   return m.person;
 }
+
+/** The animal a player rides, and the one that has just been hit (it tumbles away). Returns the hop height while riding. */
+function ridePet(m, p, lift, time, show) {
+  const was = m.pet && !m.lost ? m.pet : null, riding = p && p.alive && p.pet != null;
+  if (was && !riding) { m.lost = { t0: time, x: was.root.position.x, z: was.root.position.z, yaw: was.yaw.rotation.y }; }
+  if (riding && (m.lost || !m.pet || m.pet.n !== p.pet)) { dropPet(m); m.pet = makePet(T, p.pet); scene.add(m.pet.root); }
+  if (!m.pet) return null;
+  if (m.lost) {
+    const k = (time - m.lost.t0) / 0.75;
+    if (k >= 1 || k < 0) { dropPet(m); return null; }
+    posePet(m.pet, { yaw: m.lost.yaw, dist: 0, move: 0, time, lost: Math.max(0.001, k) }); m.pet.root.visible = true; return null;
+  }
+  const a = m.person && m.person.a, dist = a ? a.dist : 0, move = a ? a.move : 0;
+  posePet(m.pet, { yaw: a ? a.yaw : 0, dist, move, time }); m.pet.root.position.set(p.x, lift, p.y + 0.2); m.pet.root.visible = show;
+  return hopOf(dist, move);
+}
+function dropPet(m) { if (m.pet) { scene.remove(m.pet.root); m.pet.dispose(); } m.pet = m.lost = null; }
 
 // ---------- build once ----------
 function build() {
@@ -297,6 +318,12 @@ function updateItems(snap, time) {
   for (const [i, type] of snap.items) {
     const k = i + type; seen.add(k);
     let g = B.items.get(k);
+    if (type.startsWith('pet')) { // the animal itself sits there, waiting for someone
+      if (!g) { g = new T.Group(); g.userData = { t0: time, pet: makePet(T, +type.slice(3) || 0) }; g.add(g.userData.pet.root); scene.add(g); B.items.set(k, g); }
+      const age = Math.min(1, (time - g.userData.t0) / 0.3), j = Math.max(0, Math.sin(time * 5 + i));
+      posePet(g.userData.pet, { yaw: Math.sin(time * 0.9 + i) * 0.5, dist: j * 0.75, move: j > 0 ? 0.8 : 0, time });
+      g.position.set(i % W, 0, ((i / W) | 0) + 0.2); g.scale.setScalar(1.15 * (0.1 + 0.9 * age)); continue;
+    }
     if (!g) {
       g = new T.Group(); const a = new T.Mesh(B.itemBase, B.itemMat[type][0]), b = new T.Mesh(B.itemFace, B.itemMat[type][1]);
       a.castShadow = true; b.position.y = 0.084; g.add(a, b); g.userData.t0 = time; scene.add(g); B.items.set(k, g);
@@ -304,7 +331,7 @@ function updateItems(snap, time) {
     const age = Math.min(1, (time - g.userData.t0) / 0.3), pop = age < 1 ? 0.1 + 0.9 * age + Math.sin(age * Math.PI) * 0.35 : 1;
     g.position.set(i % W, 0.26 + Math.sin(time * 3.2 + i) * 0.035, ((i / W) | 0) + 0.02); g.rotation.x = 0.3; g.scale.setScalar(pop);
   }
-  for (const [k, g] of B.items) if (!seen.has(k)) { scene.remove(g); B.items.delete(k); }
+  for (const [k, g] of B.items) if (!seen.has(k)) { scene.remove(g); if (g.userData.pet) g.userData.pet.dispose(); B.items.delete(k); }
 }
 
 function updateBombs(snap, time) {
@@ -339,6 +366,9 @@ function updateBombs(snap, time) {
   }
 }
 
+/** The shield blinks for its last seconds, faster at the very end. */
+export const shieldShown = p => p.shield && !(p.shieldT > 0 && p.shieldT <= SHIELD_WARN && Math.floor(p.shieldT / (p.shieldT < 90 ? 5 : 10)) % 2);
+
 function updatePlayers(snap, view) {
   const { meSlot, time } = view, stretch = 1 / Math.cos(ELEV), S = 1; // stretched so the tilted camera sees the picture undistorted
   const spectator = !snap.players.some(q => q.slot === meSlot && q.alive);
@@ -349,15 +379,15 @@ function updatePlayers(snap, view) {
     const show = !!p && !hidden && (p.alive || p.deadT <= 70);
     for (const o of [m.pic, m.caster, m.ring, m.blob, m.bubble, m.arrow]) o.visible = false;
     const f = p && personFor(m, p); if (f) f.root.visible = false;
+    const lift = p && p.jump ? Math.sin(Math.PI * p.jump) * 0.9 : 0, hop = f ? ridePet(m, p, lift, time, show) : null;
     if (!show) return;
-    const lift = p.jump ? Math.sin(Math.PI * p.jump) * 0.9 : 0;
     if (f) {
-      posePerson(f, p, time, snap.phase === 'over' && snap.winner === k);
+      posePerson(f, p, time, snap.phase === 'over' && snap.winner === k, hop);
       f.root.position.set(p.x, lift, p.y + 0.2);
       m.ring.position.set(p.x, 0.025, p.y + 0.16); m.ring.visible = p.alive; m.blob.position.set(p.x, 0.02, p.y + 0.16); m.blob.visible = p.alive && quality === 0;
-      m.bubble.visible = p.alive && p.shield; m.bubble.position.set(p.x, lift + 0.5, p.y - 0.08);
-      m.arrow.visible = p.alive && k === meSlot; m.arrow.position.set(p.x, lift + 1.32 + Math.sin(time * 6) * 0.04, p.y - 0.55);
-      if (p.moving && p.alive && !p.jump && p.speed >= 2 && time - (m.dust || 0) > 0.13) { m.dust = time; B.fx.step(p.x, p.y + 0.2, time); }
+      m.bubble.visible = p.alive && shieldShown(p); m.bubble.position.set(p.x, lift + 0.5, p.y - 0.08);
+      m.arrow.visible = p.alive && k === meSlot; m.arrow.position.set(p.x, lift + (hop == null ? 1.32 : 1.46) + Math.sin(time * 6) * 0.04, p.y - 0.55);
+      if (p.moving && p.alive && !p.jump && (p.speed >= 2 || hop != null) && time - (m.dust || 0) > 0.13) { m.dust = time; B.fx.step(p.x, p.y + 0.2, time); }
       return;
     }
     m.pic.visible = m.caster.visible = m.ring.visible = m.blob.visible = true;
@@ -391,9 +421,10 @@ function updateSmall(snap, { time, effects }) {
     if (h.seen) continue; h.seen = true;
     if (h.k === 'die') B.fx.knock(h.x, h.y, time, h.me);
     else if (h.k === 'shield') B.fx.shield(h.x, h.y, time);
+    else if (h.k === 'petdie') B.fx.knock(h.x, h.y, time);
     else {
-      B.fx.pickup(h.x, h.y, ITEM_COLORS[h.item] || '#ffe27a', time);
-      const m = new T.Sprite(new T.SpriteMaterial({ map: B.itemMat[h.item][1].map, transparent: true, depthTest: false })); m.renderOrder = 8; scene.add(m); B.icons.push({ m, x: h.x, z: h.y, t0: time });
+      B.fx.pickup(h.x, h.y, ITEM_COLORS[itemKind(h.item)] || '#ffe27a', time);
+      const m = new T.Sprite(new T.SpriteMaterial({ map: B.itemMat[itemKind(h.item)][1].map, transparent: true, depthTest: false })); m.renderOrder = 8; scene.add(m); B.icons.push({ m, x: h.x, z: h.y, t0: time });
     }
   }
   B.icons = B.icons.filter(q => { // the power-up's picture floats up from whoever took it

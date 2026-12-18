@@ -5,13 +5,14 @@ import { createRound, step, snapshot } from './game/sim.js';
 import { botInput } from './game/bot.js';
 import { CHARACTERS, SLOT_COLORS, drawCharacter, drawPortrait, pictureOutfits } from './render/characters.js';
 import { drawWorld, drawHud, drawHudSide, drawItem } from './render/draw.js';
-import { init3D, warm3D, has3D, render3D, fit3D, debug3D } from './render/board3d.js';
+import { init3D, warm3D, has3D, is3D, render3D, fit3D, debug3D } from './render/board3d.js';
 import { createInput, isTouch } from './input.js';
 import { viewSize, insets, applyRotation, setupFullscreen, setupIosTip } from './phone.js';
 import { setupKeyboard } from './keyboard.js';
 import { createGuestView } from './predict.js';
 import { unlockAudio, sfx, music, isMuted, setMuted } from './audio.js';
 import { createHelp } from './help.js';
+import { loadControls, toPixels, placeControls, createControlsEditor } from './controls.js';
 import { hostRoom, joinRoom } from './net.js';
 
 const $ = id => document.getElementById(id);
@@ -32,7 +33,7 @@ function show(id) {
   }
   if (id !== 'help') help?.close();
   current = id;
-  $('muteBtn').classList.toggle('in-game', id === 'game');
+  $('muteBtn').classList.toggle('in-game', id === 'game' || id === 'controls');
   input.setEnabled(id === 'game');
   updateRotate();
 }
@@ -293,6 +294,15 @@ const openHelp = () => {
 $('helpBtn').onclick = $('lobbyHelpBtn').onclick = openHelp;
 $('helpDone').onclick = () => { sfx('click'); show(lobby ? 'lobby' : 'home'); if (lobby) renderLobby(); };
 
+// ---------- CONTROLLER SETTINGS ----------
+let controls = null;
+$('controlsBtn').classList.toggle('hidden', !isTouch());
+$('controlsBtn').onclick = () => {
+  sfx('click'); show('controls');
+  controls ||= createControlsEditor({ root: $('controls'), layout: controlLayout, click: () => sfx('click'), done: () => { show('home'); sizeControls(); } });
+  controls.open();
+};
+
 // ---------- CHARACTER SELECT ----------
 let previewRaf = 0;
 function openChars() {
@@ -436,8 +446,8 @@ function hostTick() {
     step(s, inputs);
     for (const e of s.events) {
       m.evBuf.push(e);
-      if (e.k === 'overtime') setBanner('OVERTIME!<small>30 more seconds</small>', 90);
-      if (e.k === 'closing') setBanner('WATCH OUT!<small>The walls are closing in</small>', 100);
+      if (e.k === 'hurry') setBanner('HURRY!<small>Deathmatch in 10 seconds</small>', 80);
+      if (e.k === 'closing') setBanner('DEATHMATCH!<small>The walls are closing in</small>', 100);
     }
     if (s.phase === 'over') {
       const w = s.winner;
@@ -480,10 +490,10 @@ function handleEvents(ev, snap) {
     if (e.k === 'place' && role === 'guest' && e.slot === mySlot && guestView && guestView.heard()) continue; // already played when pressed
     sfx(e.k, { mine: e.slot == null || e.slot === mySlot, n: e.n });
     if (e.k === 'wave') effects.waves.push({ side: e.side, t: 0 });
-    if ((e.k === 'die' || e.k === 'pickup' || e.k === 'shield') && snap) {
+    if ((e.k === 'die' || e.k === 'pickup' || e.k === 'shield' || e.k === 'petdie') && snap) {
       const p = snap.players.find(q => q.slot === e.slot);
       if (p) effects.hits.push({ k: e.k, item: e.item, x: p.x, y: p.y, t: 0, me: e.slot === mySlot });
-      if (p) for (let n = 0; n < 8; n++) effects.puffs.push({ only2D: e.k !== 'die', x: p.x + (Math.random() - 0.5) * 0.8, y: p.y + (Math.random() - 0.5) * 0.5, t: 0, life: 0.6, color: e.k === 'die' ? '#ffffff' : e.k === 'shield' ? '#9ff0ff' : '#ffe27a' });
+      if (p) for (let n = 0; n < 8; n++) effects.puffs.push({ only2D: e.k !== 'die', x: p.x + (Math.random() - 0.5) * 0.8, y: p.y + (Math.random() - 0.5) * 0.5, t: 0, life: 0.6, color: e.k === 'die' || e.k === 'petdie' ? '#ffffff' : e.k === 'shield' ? '#9ff0ff' : '#ffe27a' });
       if (e.k === 'die' && e.slot === mySlot && navigator.vibrate) navigator.vibrate(200);
     }
   }
@@ -547,21 +557,27 @@ function boardRect() {
   if (phoneLayout) { const m = Math.max(104, safe.left, safe.right); return { x: m, y: 3, w: gw - m * 2, h: gh - 6 }; }
   const top = hudTop() + 8; return { x: 8, y: top, w: gw - 16, h: gh - top - 8 };
 }
-// Fit the joystick and action button into the side columns on phones.
-function sizeControls() {
-  const stick = $('stick'), knob = $('knob'), act = $('actBtn');
-  if (!phoneLayout) { for (const el of [stick, knob, act]) el.removeAttribute('style'); return; }
-  const t = Math.floor(Math.min(gw / C.W, (gh - 4) / C.H));
-  const col = canvas3D.hidden ? (gw - t * C.W) / 2 : fit3D(gw, gh, boardRect()).ox;
-  const sL = Math.max(0, col - safe.left), sR = Math.max(0, col - safe.right);
-  const ss = Math.round(Math.max(96, Math.min(160, sL - 14, gh * 0.42)));
-  const as = Math.round(Math.max(84, Math.min(130, sR - 20, gh * 0.34)));
-  Object.assign(stick.style, { width: ss + 'px', height: ss + 'px', left: Math.round(safe.left + (sL - ss) / 2) + 'px', bottom: Math.round(Math.max(10, safe.bottom + 10)) + 'px' });
-  const ks = Math.round(ss * 0.44);
-  Object.assign(knob.style, { width: ks + 'px', height: ks + 'px', margin: `${-ks / 2}px 0 0 ${-ks / 2}px` });
-  Object.assign(act.style, { width: as + 'px', height: as + 'px', right: Math.round(safe.right + (sR - as) / 2) + 'px', bottom: Math.round(Math.max(16, safe.bottom + 16)) + 'px' });
+// The screen, the arena on it, and the usual places of the joystick and the action button: in the side columns on phones.
+function controlLayout() {
+  let t = Math.floor(Math.min(gw / C.W, (gh - 4) / C.H)), x = (gw - t * C.W) / 2, y = 3, h = gh - 6;
+  if (is3D()) { const r = boardRect(), f = fit3D(gw, gh, r); t = f.t; x = f.ox; y = f.oy; h = Math.min(r.h, t * C.H); }
+  const small = document.documentElement.classList.contains('compact');
+  let ss = small ? 130 : 150, as = small ? 104 : 120, sx = safe.left + 18 + ss / 2, ax = safe.right + 22 + as / 2;
+  if (phoneLayout) {
+    const sL = Math.max(0, x - safe.left), sR = Math.max(0, x - safe.right);
+    ss = Math.round(Math.max(96, Math.min(160, sL - 14, gh * 0.42))); as = Math.round(Math.max(84, Math.min(130, sR - 20, gh * 0.34)));
+    sx = safe.left + Math.max(sL, ss + 8) / 2; ax = safe.right + Math.max(sR, as + 8) / 2;
+  }
+  const usual = { stick: { s: ss, x: Math.round(sx), y: Math.round(gh - Math.max(10, safe.bottom + 10) - ss / 2) }, act: { s: as, x: Math.round(gw - ax), y: Math.round(gh - Math.max(16, safe.bottom + 16) - as / 2) } };
+  return { w: gw, h: gh, safe, usual, board: { x, y, t, h } };
 }
-addEventListener('resize', () => { resizeGame(); updateRotate(); });
+// The player's own places (Controller Settings) or the usual ones. Nothing can move them during a game.
+function sizeControls() {
+  if (!isTouch()) return;
+  const L = controlLayout(), mine = loadControls();
+  placeControls({ stick: $('stick'), knob: $('knob'), act: $('actBtn') }, mine ? toPixels(mine, gw, gh, safe) : L.usual, [L.board.x, L.board.x + L.board.t * C.W]);
+}
+addEventListener('resize', () => { resizeGame(); updateRotate(); if (current === 'controls') controls.draw(); });
 addEventListener('orientationchange', () => setTimeout(() => { resizeGame(); updateRotate(); }, 200));
 resizeGame();
 setupFullscreen();
@@ -597,9 +613,9 @@ function frame(now) {
   effects.hits = effects.hits.filter(f => f.t < 0.5);
   effects.puffs = effects.puffs.filter(f => f.t < f.life);
 
-  // music: calm in menus, upbeat in matches, faster in overtime
+  // music: calm in menus, upbeat in matches, faster in the deathmatch
   const ph = current === 'game' && view && view.snap ? view.snap.phase : null;
-  music(!ph ? 'menu' : ph === 'overtime' || ph === 'closing' ? 'fast' : 'game');
+  music(!ph ? 'menu' : ph === 'closing' ? 'fast' : 'game');
 
   if (current === 'game' && view && view.snap) {
     let snap = view.snap;
@@ -659,8 +675,8 @@ init3D(canvas3D);
 // While in the menus, prepare the arenas one at a time (the chosen one first). The pretend round has one of everything in it.
 const warmSnap = id => {
   const s = snapshot(createRound({ arenaId: id, seed: 1, players: [0, 1, 2, 3].map(k => ({ slot: k, name: '', char: k, outfit: 0, isBot: true })) }));
-  s.tick = 9; s.bombs = [[-1, 3, 1, 60]]; s.flames = [16]; s.items = ['bomb', 'fire', 'speed', 'kick', 'shield', 'gun'].map((t, k) => [k + 17, t]);
-  for (const p of s.players) { p.shield = true; p.invuln = 0; }
+  s.tick = 9; s.bombs = [[-1, 3, 1, 60]]; s.flames = [16]; s.items = ['bomb', 'fire', 'speed', 'kick', 'shield', 'gun', 'pet0'].map((t, k) => [k + 17, t]);
+  for (const p of s.players) { p.shield = true; p.invuln = 0; p.pet = p.slot === 1 ? 1 : null; }
   return s;
 };
 setInterval(() => {

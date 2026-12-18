@@ -2,7 +2,7 @@
 // RULE: every figure shares one skeleton and one scale, so everybody is the same size (a little more than one square with a hat).
 import { merge, rand, tex, star } from './kit3d.js';
 
-const TILT = 0.66;            // figures lean back this much so the high camera sees their faces
+export const TILT = 0.66;            // figures lean back this much so the high camera sees their faces
 export const FIGURE = 0.93;    // the one size for everybody
 const HIP = 0.29, KNEE = 0.15, SHOULDER = 0.5, NECK = 0.57, HEAD = 0.235, R = 0.255;
 let T = null, G = null;
@@ -260,6 +260,9 @@ const CAST = {
 };
 
 /** Builds one figure. Returns the group and its joints. */
+/** The building tools, for other figures in the same style. */
+export function parts3D(three) { if (T !== three) { T = three; G = shapes(); } return { G, maker, forward }; }
+
 export function makePerson(three, id, outfit) {
   if (T !== three) { T = three; G = shapes(); }
   const m = { head: maker(), body: maker() }, d = CAST[id](outfit, m);
@@ -300,8 +303,8 @@ function forward(mat) {
 
 const YAW = { down: 0, right: 1.25, up: Math.PI, left: -1.25 }, ease = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
 
-/** Puts a figure into the right pose for this moment. cheer: this player has just won. */
-export function posePerson(f, p, time, cheer) {
+/** Puts a figure into the right pose for this moment. cheer: this player has just won. ride: sitting on an animal, which is this high in its hop. */
+export function posePerson(f, p, time, cheer, ride = null) {
   let a = f.a;
   if (!a || time - a.t > 0.5 || time < a.t) a = f.a = { x: p.x, y: p.y, dist: 0, move: 0, t: time, yaw: YAW[p.dir], air: false, land: 9 };
   const dt = Math.min(0.1, time - a.t), step = Math.abs(p.x - a.x) + Math.abs(p.y - a.y); a.t = time;
@@ -329,18 +332,23 @@ export function posePerson(f, p, time, cheer) {
   if (cheer) { // winner: jump and wave both arms
     const j = Math.abs(Math.sin(time * 6)); up = j * 0.2; lean = 0; for (const [k, q] of A.entries()) { q.x = -0.1; q.z = 2.5 + Math.sin(time * 12 + k * 2) * 0.3; } for (const q of L) { q.a = -0.5 * j; q.k = 1 * j; } sy = 1 + 0.06 * (j - 0.5); roll = Math.sin(time * 6) * 0.1;
   }
+  const sit = ride != null && p.alive;
+  if (sit) { // legs around the animal, body still
+    for (const q of L) { q.a = -1.15; q.k = 1.25; } up = 0.12 + ride; twist = 0; roll = 0; sy = sxz = 1; lean = cheer ? 0 : 0.1 * m;
+    if (!cheer && !gun) for (const q of A) { q.x = -0.75 - ride; q.z = 0.1; }
+  }
   if (!p.alive) { // knocked up in the air, then flat on the back, then gone
     const k = Math.min(1, p.deadT / 70); up = k < 0.3 ? Math.sin(Math.PI * k / 0.3) * 0.45 : 0; fall = ease((k - 0.06) / 0.26); spin = 0.5 * fall; white = k < 0.14 ? 1 : 0;
     for (const [n, q] of A.entries()) { q.x = -0.5; q.z = 0.2 + 1.5 * fall + Math.sin(time * 20 + n) * 0.15 * (1 - fall); } for (const [n, q] of L.entries()) { q.a = (n ? -0.5 : 0.1) * (k < 0.3 ? 1 : 0.4); q.k = 0.4; } size = k > 0.78 ? 1 - ease((k - 0.78) / 0.22) : 1; lean = 0; nod = -0.1;
   }
   f.yaw.rotation.y = a.yaw + spin; f.body.position.set(0, up + fall * 0.1, 0); f.body.rotation.set(-fall * 1.35, 0, roll); f.body.scale.set(sxz, sy, sxz);
   f.chest.rotation.set(lean, twist, 0); f.chest.position.set(0, HIP - HIP * Math.cos(lean), -HIP * Math.sin(lean)); f.head.rotation.set(nod - lean * 0.75 + br * 0.015, -twist * 0.8, -roll * 0.6);
-  for (let n = 0; n < 2; n++) { const s = n ? 1 : -1; f.legs[n].rotation.x = L[n].a; f.knees[n].rotation.x = L[n].k; f.arms[n].rotation.set(A[n].x, 0, s * A[n].z); }
+  for (let n = 0; n < 2; n++) { const s = n ? 1 : -1; f.legs[n].rotation.set(L[n].a, 0, sit ? s * 0.5 : 0); f.knees[n].rotation.x = L[n].k; f.arms[n].rotation.set(A[n].x, 0, s * A[n].z); }
   f.gun.visible = gun && p.alive;
   if (time > f.blink + 0.13) f.blink = time + 1.6 + Math.random() * 3;
   const shut = !p.alive || (time >= f.blink && time < f.blink + 0.13), tx = shut ? f.shut : f.open; if (f.mats[1].map !== tx) f.mats[1].map = tx;
   for (const q of f.mats) q.emissive.setScalar(white * 0.9);
-  f.root.scale.setScalar(FIGURE * size);
+  f.root.scale.setScalar(FIGURE * size * (sit ? 0.9 : 1));
   f.root.visible = !(p.alive && !cheer && p.invuln > 0 && Math.floor(time * 16) % 2 === 0);
 }
 export const CAST_IDS = Object.keys(CAST);

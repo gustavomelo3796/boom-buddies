@@ -1,6 +1,6 @@
 // How to Play: a small live demo of every arena's trick, every power-up with its real odds, and the basics.
 import { ARENAS } from './game/arenas.js';
-import { W, H, FLOOR, BRICK, TPS, ITEM_CHANCE, ITEM_WEIGHTS, GUN_SHOTS, MAX_SPEED_LVL, WAVE_EVERY, WAVE_WARN, VENT_CYCLE, VENT_WARN, ROUND_T, OVERTIME_T } from './game/constants.js';
+import { W, H, FLOOR, BRICK, TPS, ITEM_CHANCE, ITEM_WEIGHTS, GUN_SHOTS, MAX_SPEED_LVL, WAVE_EVERY, WAVE_WARN, VENT_CYCLE, VENT_WARN, ROUND_T, SHIELD_T, SHIELD_WARN } from './game/constants.js';
 import { createRound, step, snapshot } from './game/sim.js';
 import { has3D, render3D } from './render/board3d.js';
 import { drawItemIcon } from './render/icons.js';
@@ -49,8 +49,9 @@ const ITEMS = {
   fire: ['Bigger fire', 'Your explosions reach 1 square further in every direction.'],
   speed: ['Speed', `You run faster. Works up to ${MAX_SPEED_LVL} times.`],
   kick: ['Kick', 'Walk into a bomb to send it sliding away.'],
-  shield: ['Shield', 'Saves you from 1 hit. You can only hold one. It can’t stop the closing walls.'],
+  shield: ['Shield', `Saves you from 1 hit. It fades after ${secs(SHIELD_T)} seconds and blinks for the last ${secs(SHIELD_WARN)}.`],
   gun: ['Blaster', `Your bomb button fires ${GUN_SHOTS} straight shots, then goes back to bombs. Shots break bricks and set off bombs.`],
+  pet: ['Rabbit', 'Ride it! Super fast, kicks bombs, and takes 1 hit for you. There are 5, each with its own style.'],
 };
 const TOTAL = ITEM_WEIGHTS.reduce((a, [, w]) => a + w, 0);
 const odds = k => Math.round(TOTAL / (ITEM_WEIGHTS.find(([n]) => n === k)[1] * ITEM_CHANCE));
@@ -58,11 +59,11 @@ const perThree = Math.round(1 / ITEM_CHANCE);
 const clock = t => `${Math.floor(secs(t) / 60)}:${String(secs(t) % 60).padStart(2, '0')}`;
 
 const BASICS = [
-  ['🕹️', 'Move', 'Phone: thumb anywhere on the left half of the screen. Computer: arrow keys or W A S D.'],
+  ['🕹️', 'Move', 'Phone: the joystick, or anywhere near it. You can move and resize it under Controller on the first screen. Computer: arrow keys or W A S D.'],
   ['💣', 'Drop a bomb', 'Phone: the big round button. Computer: Space. It blows up after 2.5 seconds, in a cross shape.'],
-  ['📦', 'Break bricks', `1 of every ${perThree} bricks hides a power-up. Fire burns power-ups lying on the floor, so be careful!`],
+  ['📦', 'Break bricks', `About 1 of every ${perThree} bricks hides a power-up. Fire burns power-ups lying on the floor, so be careful!`],
   ['🏆', 'Win', 'Be the last one standing to win the round. The first to win 2 rounds (or 3 in “Best of 5”) wins the match.'],
-  ['⏱️', 'Time', `A round lasts ${clock(ROUND_T)}, then ${secs(OVERTIME_T)} seconds of overtime. After that the walls close in, and nothing protects you from them.`],
+  ['⏱️', 'Time', `A round lasts ${clock(ROUND_T)}, then the DEATHMATCH starts: the walls close in, and nothing protects you from them.`],
 ];
 
 /** One demo round, exported so it can be tested without a screen. */
@@ -130,7 +131,7 @@ export function createHelp({ root, canvas3D, profile, click }) {
     const b = document.createElement('button'); b.className = 'opt card'; b.dataset.id = a.id; b.style.backgroundImage = `url(assets/art/${a.id}/bg.jpg)`; b.innerHTML = `<span>${a.name}</span>`;
     b.onclick = () => { click(); pick(a.id); }; $('.help-arenas').append(b);
   }
-  $('.odds').innerHTML = `<b>1 of every ${perThree} bricks</b> hides a power-up.`;
+  $('.odds').innerHTML = `About <b>1 of every ${perThree} bricks</b> hides a power-up.`;
   for (const [k, [name, text]] of Object.entries(ITEMS)) {
     const d = document.createElement('div'); d.className = 'help-item'; d.innerHTML = `<canvas width="128" height="128"></canvas><div><b>${name}</b> <small>1 in ${odds(k)} bricks</small><p>${text}</p></div>`;
     drawItemIcon(d.firstChild.getContext('2d'), k, 0, 0, 128); $('.help-items').append(d);

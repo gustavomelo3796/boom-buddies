@@ -1,6 +1,6 @@
 // One standard bot: stays out of danger, breaks bricks, grabs power-ups, hunts players.
 import * as C from './constants.js';
-import { bombAt, inWave } from './sim.js';
+import { bombAt, inWave, speedOf } from './sim.js';
 
 const { W, H, FLOOR, WALL, BRICK, BLOCK } = C;
 const idx = (x, y) => y * W + x;
@@ -74,7 +74,7 @@ function bfs(s, sx, sy, danger, perTile, avoidDanger) {
       if (s.grid[ni] !== FLOOR || bombAt(s, nx, ny)) continue;
       // Ice and tracks move you in ways this simple planner can't predict.
       const kind = s.tileKind[ni];
-      if (kind === 'ice' || kind === 'conveyor') continue;
+      if (kind === 'ice' || (kind === 'conveyor' && s.phase !== 'closing')) continue; // in the deathmatch better a track than a wall
       if (kind === 'jelly') {
         // A jelly pad bounces you 2 squares further the way you walked onto it.
         const lx = nx + dx * 2, ly = ny + dy * 2, li = idx(lx, ly);
@@ -148,7 +148,7 @@ export function botInput(s, slot) {
   const none = { dx: 0, dy: 0, act: false };
   if (!p || !p.alive || p.jump) return none;
   const cx = Math.round(p.x), cy = Math.round(p.y), me = idx(cx, cy);
-  const perTile = Math.ceil(1 / (C.BASE_SPEED + p.speed * C.SPEED_STEP));
+  const perTile = Math.ceil(1 / speedOf(p));
   const me_ = PERSONALITY[slot % 4];
   // Like a person, a bot needs a moment to notice a bomb someone else just put down.
   const danger = dangerMap(s, null, b => b.owner !== slot && C.FUSE - b.fuse < me_.react);

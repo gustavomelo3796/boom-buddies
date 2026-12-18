@@ -340,3 +340,24 @@ html.compact .help-item p { font-size: 12px; line-height: 1.2; }
 html.narrow .help-show { flex-direction: column; align-items: stretch; }
 html.narrow .demo { flex: none; }
 html.narrow .help-items, html.narrow .help-basics { grid-template-columns: 1fr; }
+
+/* ---------- controller settings ---------- */
+.stick.over { background: rgba(255,255,255,.12); }
+.act.over { opacity: .62; }
+#controls { background: #17306e; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+#controls .mock { position: absolute; border-radius: 10px; background: conic-gradient(#8fce5c 25%, #82c250 0 50%, #8fce5c 0 75%, #82c250 0); opacity: .8; }
+#controls .pad { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 2; width: 380px; max-width: 60%; padding: 8px 12px 10px; border-radius: 18px; background: rgba(20,40,110,.92); text-align: center; transition: opacity .15s; }
+#controls .pad.faded { opacity: .2; pointer-events: none; }
+#controls h2 { margin: 0; font-size: 21px; line-height: 1.2; }
+#controls .tip { margin: 0 0 4px; font-size: 14px; font-weight: 600; min-height: 1.4em; }
+#controls .tip.warn { color: #ffd23f; }
+#controls .sizes > div { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 5px 0; font-weight: 700; font-size: 15px; }
+#controls .sizes span { width: 104px; text-align: left; }
+#controls .sizes b { width: 50px; }
+#controls .sizes button { width: 48px; height: 38px; border: 0; border-radius: 12px; background: #fff; color: #1d4fa3; font: inherit; font-size: 24px; font-weight: 800; line-height: 1; box-shadow: 0 3px 0 #9fb2d8; }
+#controls .sizes button:disabled, #controls .save:disabled { opacity: .4; }
+#controls .row { margin: 8px 0 0; gap: 8px; }
+#controls .row .btn { min-width: 0; margin: 0; }
+#controls .stick, #controls .act { z-index: 1; cursor: grab; outline: 2px dashed rgba(255,255,255,.75); outline-offset: 5px; }
+#controls .act:active { transform: none; box-shadow: 0 6px 0 #b84f0d; }
+#controls .bad { outline-color: #ff3b3b; outline-width: 4px; }

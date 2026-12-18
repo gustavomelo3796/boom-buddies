@@ -1,11 +1,14 @@
 // Power-up icons made to be read at a glance: one colour and one big simple symbol each.
 const OUT = '#241a3a';
-export const ITEM_COLORS = { bomb: '#2f7bff', fire: '#f0431f', speed: '#12b45a', kick: '#9a45f5', shield: '#12b5d8', gun: '#ff4f93' };
+export const ITEM_COLORS = { bomb: '#2f7bff', fire: '#f0431f', speed: '#12b45a', kick: '#9a45f5', shield: '#12b5d8', gun: '#ff4f93', pet: '#f2a900' };
+/** 'pet0'..'pet4' are one kind of power-up in 5 colours. */
+export const itemKind = t => t.startsWith('pet') ? 'pet' : t;
 
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 
 /** Draws an icon filling a size×size square at (x, y). */
 export function drawItemIcon(g, type, x, y, size) {
+  type = itemKind(type);
   g.save();
   g.translate(x, y); g.scale(size / 100, size / 100);
   g.lineJoin = g.lineCap = 'round';
@@ -39,6 +42,17 @@ export function drawItemIcon(g, type, x, y, size) {
     case 'shield':
       g.beginPath(); g.moveTo(50, 13); g.quadraticCurveTo(64, 24, 81, 24); g.bezierCurveTo(82, 56, 72, 76, 50, 88); g.bezierCurveTo(28, 76, 18, 56, 19, 24); g.quadraticCurveTo(36, 24, 50, 13); g.closePath(); shape('#fff');
       g.beginPath(); g.moveTo(50, 26); g.quadraticCurveTo(60, 33, 70, 34); g.bezierCurveTo(69, 56, 63, 67, 50, 75); g.closePath(); g.fillStyle = '#12b5d8'; g.fill();
+      break;
+    case 'pet':
+      for (const s of [-1, 1]) {
+        g.save(); g.translate(50 + s * 11, 46); g.rotate(s * 0.42); g.beginPath(); g.ellipse(0, -17, 8.5, 22, 0, 0, 7); shape('#fff');
+        g.beginPath(); g.ellipse(0, -14, 3.6, 13, 0, 0, 7); g.fillStyle = '#ffb0a0'; g.fill(); g.restore();
+      }
+      g.beginPath(); g.ellipse(50, 61, 28, 23, 0, 0, 7); shape('#fff');
+      g.fillStyle = OUT; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(50 + s * 11, 56, 4, 6, 0, 0, 7); g.fill(); }
+      g.beginPath(); g.ellipse(50, 65, 5, 3.5, 0, 0, 7); g.fill();
+      g.lineWidth = 3.5; g.beginPath(); g.arc(45, 70, 5, 0.2, 2.6); g.stroke(); g.beginPath(); g.arc(55, 70, 5, 0.5, 2.9); g.stroke();
+      g.fillStyle = '#ff9d9d'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(50 + s * 19, 66, 4.5, 3, 0, 0, 7); g.fill(); }
       break;
     case 'gun':
       rr(g, 28, 46, 19, 38, 7); shape('#2b6fff');

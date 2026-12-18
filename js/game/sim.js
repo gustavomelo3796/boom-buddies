@@ -30,7 +30,7 @@ export function createRound({ arenaId, seed, players }) {
       return {
         slot: pl.slot, name: pl.name, char: pl.char, outfit: pl.outfit, isBot: !!pl.isBot,
         x, y, dir: 'down', dx: 0, dy: 1, moving: false, alive: true, deadT: 0,
-        maxBombs: 1, range: C.START_RANGE, speed: 0, kick: false, shield: false, invuln: 0, shots: 0,
+        maxBombs: 1, range: C.START_RANGE, speed: 0, kick: false, shield: false, shieldT: 0, pet: null, invuln: 0, shots: 0,
         slide: null, jump: null, lastTile: idx(x, y), actK: null, actT: 0, gunCd: 0, want: 0, went: null,
       };
     }),
@@ -91,14 +91,17 @@ function tryAxis(s, p, dx, dy, speed) {
 }
 
 function maybeKick(s, p, tx, ty, dx, dy) {
-  if (!p.kick) return;
+  if (!p.kick && p.pet == null) return;
   const b = bombAt(s, tx, ty);
   if (b && !b.vx && !b.vy) { b.vx = dx * C.KICK_SPEED; b.vy = dy * C.KICK_SPEED; b.conv = false; s.events.push({ k: 'kick' }); p.actK = 'kick'; p.actT = 18; }
 }
 
+/** Squares per tick. Riding an animal is faster than any speed upgrade. */
+export const speedOf = p => C.BASE_SPEED + (p.pet != null ? C.PET_SPEED_LVL : p.speed) * C.SPEED_STEP;
+
 /** One tick of walking. (inDx, inDy) is the way to go; (ax, ay) is used when that way is blocked (a second key held, or a slanted joystick). */
 export function movePlayer(s, p, inDx, inDy, ax = 0, ay = 0) {
-  const speed = C.BASE_SPEED + p.speed * C.SPEED_STEP;
+  const speed = speedOf(p);
   const here = idx(Math.round(p.x), Math.round(p.y));
   let dx = inDx, dy = inDy;
   const onIce = s.tileKind[here] === 'ice';
@@ -163,12 +166,13 @@ function placeOrFire(s, p) {
 }
 
 export function applyItem(p, type) {
+  if (type.startsWith('pet')) { p.pet = +type.slice(3) || 0; return; } // already riding: just a change of colour, not a second life
   switch (type) {
     case 'bomb': p.maxBombs++; break;
     case 'fire': p.range++; break;
     case 'speed': if (p.speed < C.MAX_SPEED_LVL) p.speed++; break;
     case 'kick': p.kick = true; break;
-    case 'shield': if (!p.shield) p.shield = true; break;
+    case 'shield': p.shield = true; p.shieldT = C.SHIELD_T; break; // one at a time; a new one starts the 30 seconds again
     case 'gun': if (p.shots === 0) p.shots = C.GUN_SHOTS; break;
   }
 }
@@ -177,9 +181,10 @@ function hit(s, p, unstoppable = false) {
   if (!p.alive || p.jump) return;
   if (!unstoppable) {
     if (p.invuln > 0) return;
-    if (p.shield) { p.shield = false; p.invuln = C.INVULN_T; s.events.push({ k: 'shield', slot: p.slot }); return; }
+    if (p.shield) { p.shield = false; p.shieldT = 0; p.invuln = C.INVULN_T; s.events.push({ k: 'shield', slot: p.slot }); return; }
+    if (p.pet != null) { p.pet = null; p.invuln = C.INVULN_T; s.events.push({ k: 'petdie', slot: p.slot }); return; } // the animal takes the hit
   }
-  p.alive = false; p.deadT = 0; p.moving = false;
+  p.alive = false; p.deadT = 0; p.moving = false; p.pet = null;
   s.events.push({ k: 'die', slot: p.slot });
 }
 
@@ -367,9 +372,8 @@ export function step(s, inputs = {}) {
 
   // Clock
   if (s.phase === 'play') {
-    if (--s.timer <= 0) { s.phase = 'overtime'; s.timer = C.OVERTIME_T; s.events.push({ k: 'overtime' }); }
-  } else if (s.phase === 'overtime') {
-    if (--s.timer <= 0) { s.phase = 'closing'; s.timer = 0; s.closing = { order: spiralOrder(), i: 0 }; s.events.push({ k: 'closing' }); }
+    if (--s.timer === C.HURRY_T) s.events.push({ k: 'hurry' });
+    if (s.timer <= 0) { s.phase = 'closing'; s.timer = 0; s.closing = { order: spiralOrder(), i: 0 }; s.events.push({ k: 'closing' }); }
   } else if (s.phase === 'closing') {
     if (s.tick % C.CLOSE_EVERY === 0) dropBlock(s);
   }
@@ -378,6 +382,7 @@ export function step(s, inputs = {}) {
   for (const p of s.players) {
     if (!p.alive) { p.deadT++; continue; }
     if (p.invuln > 0) p.invuln--;
+    if (p.shield && p.shieldT > 0 && --p.shieldT === 0) { p.shield = false; s.events.push({ k: 'shieldend', slot: p.slot }); }
     if (p.actT > 0 && --p.actT === 0) p.actK = null;
     if (p.gunCd > 0) p.gunCd--;
     const inp = inputs[p.slot] || { dx: 0, dy: 0, act: false };
@@ -454,7 +459,7 @@ export function snapshot(s) {
     bullets: s.bullets.map(u => [u.id, r2(u.x), r2(u.y), u.dx, u.dy]),
     players: s.players.map(p => ({
       slot: p.slot, name: p.name, char: p.char, outfit: p.outfit, x: r2(p.x), y: r2(p.y), dir: p.dir,
-      moving: p.moving, alive: p.alive, deadT: p.deadT, shield: p.shield, invuln: p.invuln, shots: p.shots,
+      moving: p.moving, alive: p.alive, deadT: p.deadT, shield: p.shield, shieldT: p.shieldT, pet: p.pet, invuln: p.invuln, shots: p.shots,
       maxBombs: p.maxBombs, range: p.range, speed: p.speed, kick: p.kick, jump: p.jump ? p.jump.t / C.JUMP_T : 0,
       act: p.actK ? [p.actK, p.actT] : null, slide: p.slide, went: p.went,
     })),

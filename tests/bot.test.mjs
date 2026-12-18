@@ -39,7 +39,7 @@ test('danger map marks the blast cross and leaves other squares safe', () => {
 test('4 bots play full rounds on every arena without errors, place bombs and finish', () => {
   for (const a of ARENAS) {
     for (const seed of [1, 2]) {
-      const { s, bombs } = play(a.id, seed, C.ROUND_T + C.OVERTIME_T + 200 * C.CLOSE_EVERY + 200);
+      const { s, bombs } = play(a.id, seed, C.ROUND_T + 200 * C.CLOSE_EVERY + 200);
       assert.equal(s.phase, 'over', `${a.id} round finished`);
       assert.ok(bombs > 10, `${a.id} bots placed bombs (${bombs})`);
     }

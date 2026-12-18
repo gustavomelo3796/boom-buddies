@@ -27,7 +27,7 @@ export function createInput({ stick, knob, actBtn, onChange = () => {} }) {
   });
   addEventListener('blur', () => { held.length = 0; touchDir = [0, 0, 0, 0]; refresh(); });
 
-  // Joystick: the whole left side of the screen works, the thumb never has to hit the circle exactly.
+  // Joystick: the whole side of the screen around it works, the thumb never has to hit the circle exactly.
   let stickId = null, ax0 = 0, ay0 = 0;
   function stickMove(e) {
     const max = stick.getBoundingClientRect().width / 2;
@@ -50,10 +50,10 @@ export function createInput({ stick, knob, actBtn, onChange = () => {} }) {
   const zone = stick.parentElement;
   zone.addEventListener('pointerdown', e => {
     if (stickId !== null || actBtn.contains(e.target)) return;
-    const z = zone.getBoundingClientRect(), [fx] = toApp(e.clientX - (z.left + z.width / 2), e.clientY - (z.top + z.height / 2));
     const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const near = Math.hypot(e.clientX - cx, e.clientY - cy) < r.width * 0.65;
-    if (!near && fx > 0) return; // right half of the screen
+    const b = actBtn.getBoundingClientRect(), far = Math.hypot(e.clientX - cx, e.clientY - cy) - r.width / 2, farB = Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) - b.width / 2;
+    if (!near && far > farB) return; // closer to the bomb button
     ax0 = near ? cx : e.clientX; ay0 = near ? cy : e.clientY;
     stickId = e.pointerId; zone.setPointerCapture(e.pointerId); stickMove(e); e.preventDefault();
   });

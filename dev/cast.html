@@ -1,9 +1,10 @@
 <!doctype html><meta charset="utf-8"><title>Cast check</title>
-<!-- Development page: every 3D figure from the game's camera angle, next to a one-square frame. ?pose=walk|place|kick|die|cheer|gun -->
+<!-- Development page: every 3D figure from the game's camera angle, next to a one-square frame. ?pose=walk|place|kick|die|cheer|gun, ?ride=1 on the animals -->
 <body style="margin:0;background:#9ad06a"><canvas id="c" style="display:block;width:100vw;height:100vh"></canvas>
 <script type="module">
 import { setThree, lam, lying } from '../js/render/kit3d.js';
 import { makePerson, posePerson, CAST_IDS } from '../js/render/people3d.js';
+import { makePet, posePet, hopOf } from '../js/render/pet3d.js';
 const T = await import('https://unpkg.com/three@0.170.0/build/three.module.min.js'); setThree(T);
 const R = new T.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene(); scene.background = new T.Color('#9ad06a');
@@ -12,7 +13,7 @@ const ground = new T.Mesh(lying(60), lam({ color: '#8fc95c' })); ground.receiveS
 const q = new URLSearchParams(location.search), pose = q.get('pose') || 'idle', list = [...CAST_IDS.map(i => [i, 0]), ['rosa', 1], ['nova', 1]], people = [];
 const grid = new T.Group(); scene.add(grid);
 list.forEach(([id, o], i) => ['down', 'right', 'up'].forEach((dir, j) => {
-  const f = makePerson(T, id, o); const x = (i - 4.5) * 1.15, z = (j - 1) * 1.55; f.root.position.set(x, 0, z + 0.2); scene.add(f.root); people.push({ f, dir, i, j });
+  const only = q.get('ride') === 'only'; const f = makePerson(T, id, o); if (only) f.root.traverse(m => { m.layers.set(5); }); const x = (i - 4.5) * 1.15, z = (j - 1) * 1.55; f.root.position.set(x, 0, z + 0.2); scene.add(f.root); const pet = q.get('ride') ? makePet(T, i % 5) : null; if (pet) { pet.root.position.copy(f.root.position); scene.add(pet.root); } people.push({ f, dir, i, j, pet });
   const sq = new T.LineLoop(new T.BufferGeometry().setFromPoints([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([a, b]) => new T.Vector3(x + a, 0.01, z + b))), new T.LineBasicMaterial({ color: '#fff' })); grid.add(sq);
 }));
 const cam = new T.PerspectiveCamera(17, 1, 1, 200), E = 62 * Math.PI / 180, zoom = +(q.get('d') || 23), cx = +(q.get('x') || 0), cz = +(q.get('z') || 0);
@@ -20,11 +21,12 @@ window.info = () => { let tris = 0; people.slice(0, 24).filter(p => p.j === 0).f
 function draw(ms) {
   const t = ms / 1000; R.setPixelRatio(devicePixelRatio); R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
   cam.position.set(cx, Math.sin(E) * zoom, cz + Math.cos(E) * zoom); cam.lookAt(cx, 0, cz);
-  for (const { f, dir, i } of people) {
+  for (const { f, dir, i, pet } of people) {
     const p = { slot: 0, x: 0, y: 0, dir, alive: true, speed: 1, shots: 0, moving: pose === 'walk', deadT: 0, invuln: 0 };
     if (pose === 'walk') { p.x = (t * 3.5) % 1000; } if (pose === 'place' || pose === 'kick') p.act = [pose, (pose === 'kick' ? 18 : 14) * (1 - (t * 1.2) % 1)]; if (pose === 'gun') p.shots = 2;
     if (pose === 'die') { p.alive = false; p.deadT = (t * 40) % 90; }
-    posePerson(f, p, t, pose === 'cheer');
+    const hop = pet && f.a ? hopOf(f.a.dist, f.a.move) : pet ? 0 : null;
+    posePerson(f, p, t, pose === 'cheer', hop); if (pet) posePet(pet, { yaw: f.a.yaw, dist: f.a.dist, move: f.a.move, time: t });
   }
   R.render(scene, cam); requestAnimationFrame(draw);
 }

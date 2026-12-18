@@ -42,7 +42,7 @@ export function createGuestView(slot) {
     const p = mine(s);
     if (!free(p)) { if (me && p) { err = [0, 0]; } me = null; return; }
     const before = me;
-    me = { x: p.x, y: p.y, dir: p.dir, dx: p.dir === 'right' ? 1 : p.dir === 'left' ? -1 : 0, dy: p.dir === 'down' ? 1 : p.dir === 'up' ? -1 : 0, moving: p.moving, went: p.went, slide: p.slide, speed: p.speed, kick: false, slot };
+    me = { x: p.x, y: p.y, dir: p.dir, dx: p.dir === 'right' ? 1 : p.dir === 'left' ? -1 : 0, dy: p.dir === 'down' ? 1 : p.dir === 'up' ? -1 : 0, moving: p.moving, went: p.went, slide: p.slide, speed: p.speed, pet: p.pet, kick: false, slot };
     if (ack) { // start from the host's position and redo everything we pressed since then
       const i = history.findIndex(h => h.q === ack[0]);
       if (i >= 0) {

@@ -1,5 +1,6 @@
 // Draws a snapshot of the match onto a canvas. Works the same for host and guests.
-import { W, H, FLOOR, WALL, BRICK, BLOCK, FUSE, DIRS, VENT_CYCLE, VENT_WARN, WAVE_ROWS } from '../game/constants.js';
+import { W, H, FLOOR, WALL, BRICK, BLOCK, FUSE, DIRS, VENT_CYCLE, VENT_WARN, WAVE_ROWS, HURRY_T, SHIELD_WARN } from '../game/constants.js';
+import { drawItemIcon } from './icons.js';
 import { inWave } from '../game/sim.js';
 import { getArena } from '../game/arenas.js';
 import { drawCharacter, drawPortrait, SLOT_COLORS, CHARACTERS, shade } from './characters.js';
@@ -177,6 +178,7 @@ function drawBush(ctx, x, y, t, alpha) {
 // ---------- items ----------
 export function drawItem(ctx, type, cx, cy, s, time = 0) {
   const bob = Math.sin(time * 4) * s * 0.03;
+  if (type.startsWith('pet')) { drawItemIcon(ctx, type, cx - s * 0.43, cy + bob - s * 0.43, s * 0.86); return; }
   const ipic = art('shared/item-' + type);
   if (ipic) { const w = s * 0.86, h = w * ipic.h / ipic.w; ctx.drawImage(ipic.c, cx - w / 2, cy + bob - h / 2, w, h); return; }
   ctx.save(); ctx.translate(cx, cy + bob);
@@ -554,6 +556,15 @@ export function paintPlayer(ctx, p, cx, footY, t, time, isMe) {
   drawPlayer(ctx, p.jump ? { ...p, jump: 0 } : p, cx - p.x * t - t / 2, footY - p.y * t - t * 0.88, t, time, isMe, false);
 }
 
+const PET_FUR = ['#9fdcff', '#41404f', '#2f6bff', '#ff9ccb', '#ffd84d'];
+function drawPet(ctx, p, cx, y, t) { // simple flat animal for devices without 3D
+  const v = DIR_V[p.dir] || [0, 1], hx = cx + v[0] * t * 0.26, hy = y - t * 0.34 + v[1] * t * 0.05;
+  const el = (x, yy, a, b, c, r = 0) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, yy, a * t, b * t, r, 0, 7); ctx.fill(); };
+  for (const s of [-1, 1]) { el(hx + s * t * 0.2, hy - t * 0.12, 0.055, 0.19, PET_FUR[p.pet], s * 1); el(cx + s * t * 0.17, y - t * 0.04, 0.12, 0.05, '#fff6e6'); }
+  el(cx, y - t * 0.2, 0.28, 0.19, PET_FUR[p.pet]); el(hx, hy, 0.17, 0.15, PET_FUR[p.pet]);
+  if (p.dir !== 'up') { el(hx, hy + t * 0.05, 0.09, 0.06, '#fff6e6'); for (const s of [-1, 1]) el(hx + s * t * 0.06, hy - t * 0.02, 0.02, 0.035, '#2c2740'); }
+}
+
 function drawPlayer(ctx, p, ox, oy, t, time, isMe, ground = true) {
   const cx = ox + p.x * t + t / 2;
   let footY = oy + p.y * t + t * 0.88;
@@ -590,11 +601,12 @@ function drawPlayer(ctx, p, ox, oy, t, time, isMe, ground = true) {
     }
   }
   const an = animOf(p, time);
+  if (p.pet != null) { drawPet(ctx, p, cx, footY - jumpH, t); footY -= t * 0.26; }
   const holdGun = p.shots > 0 || (p.act && p.act[0] === 'shot');
   if (holdGun && p.dir === 'up') drawGun(ctx, p, cx, footY - jumpH, t);
   drawCharacter(ctx, p.char, p.outfit, cx, footY - jumpH, t * PLAYER_SIZE, p.dir, time, { moving: p.moving, speed: p.speed, act: p.act, walkDist: an.dist / PLAYER_SIZE, moveK: an.move, turn: an.turnT });
   if (holdGun && p.dir !== 'up') drawGun(ctx, p, cx, footY - jumpH, t);
-  if (p.shield) {
+  if (p.shield && !(p.shieldT > 0 && p.shieldT <= SHIELD_WARN && Math.floor(p.shieldT / 10) % 2)) {
     const r = t * 0.58;
     circle(ctx, cx, footY - jumpH - t * 0.54, r);
     const g = ctx.createRadialGradient(cx - r * 0.3, footY - jumpH - t * 0.8, r * 0.1, cx, footY - jumpH - t * 0.6, r);
@@ -609,7 +621,7 @@ function drawPlayer(ctx, p, ox, oy, t, time, isMe, ground = true) {
 }
 
 // ---------- HUD ----------
-const calmPhase = snap => snap.phase === 'play' || snap.phase === 'over';
+const calmPhase = snap => (snap.phase === 'play' && snap.timer > HURRY_T) || snap.phase === 'over';
 export function drawHud(ctx, cw, top, snap, stars, roundsToWin, time) {
   ctx.fillStyle = 'rgba(20,24,48,.88)'; ctx.fillRect(0, 0, cw, top);
   const n = snap.players.length;
@@ -623,8 +635,8 @@ export function drawHud(ctx, cw, top, snap, stars, roundsToWin, time) {
   ctx.fillStyle = calmPhase(snap) ? '#2c3570' : '#b8262b'; ctx.fill();
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `bold ${Math.floor(top * 0.42)}px "Baloo 2", system-ui, sans-serif`;
-  ctx.fillText(txt, tx, top * (calmPhase(snap) ? 0.52 : 0.6));
-  if (!calmPhase(snap)) { ctx.font = `bold ${Math.floor(top * 0.2)}px system-ui, sans-serif`; ctx.fillText(snap.phase === 'overtime' ? 'OVERTIME' : 'WALLS CLOSING', tx, top * 0.22); }
+  ctx.fillText(txt, tx, top * (snap.phase !== 'closing' ? 0.52 : 0.6));
+  if (snap.phase === 'closing') { ctx.font = `bold ${Math.floor(top * 0.2)}px system-ui, sans-serif`; ctx.fillText('DEATHMATCH', tx, top * 0.22); }
   // player chips: slots 0,1 left of the timer, 2,3 right
   for (let k = 0; k < 4; k++) {
     const p = snap.players.find(q => q.slot === k);
@@ -650,7 +662,7 @@ export function drawHud(ctx, cw, top, snap, stars, roundsToWin, time) {
     if (avail > 120) {
       ctx.font = `${Math.floor(top * 0.2)}px system-ui, sans-serif`; ctx.fillStyle = '#cfe0ff';
       let s = `💣${p.maxBombs} 🔥${p.range} 👟${p.speed}`;
-      if (p.kick) s += ' 🦶'; if (p.shield) s += ' 🛡️'; if (p.shots) s += ` 🔫${p.shots}`;
+      if (p.kick) s += ' 🦶'; if (p.pet != null) s += ' 🐰'; if (p.shield) s += ' 🛡️' + (p.shieldT ? Math.ceil(p.shieldT / 60) : ''); if (p.shots) s += ` 🔫${p.shots}`;
       ctx.fillText(fit(ctx, s, avail - roundsToWin * 15 - 4), lx + roundsToWin * 15 + 4, top * 0.64);
     }
   }
@@ -667,9 +679,8 @@ export function drawHudSide(ctx, cw, ch, a, safe, snap, stars, roundsToWin, time
   ctx.fillStyle = calmPhase(snap) ? 'rgba(30,40,90,.92)' : 'rgba(190,35,40,.95)'; ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const label = snap.phase === 'overtime' ? 'OVERTIME ' : snap.phase === 'closing' ? 'CLOSING ' : '';
   ctx.font = `bold ${Math.floor(ph * 0.62)}px "Baloo 2", system-ui, sans-serif`;
-  ctx.fillText(fit(ctx, label + txt, pw - 10), px + pw / 2, py + ph * 0.55);
+  ctx.fillText(fit(ctx, snap.phase === 'closing' ? 'DEATHMATCH' : txt, pw - 10), px + pw / 2, py + ph * 0.55);
   // side columns
   const colL = [safe.left + 6, ox - 6], colR = [ox + W * t + 6, cw - safe.right - 6];
   const chipH = Math.round(Math.min(58, Math.max(40, ch * 0.13)));
@@ -702,9 +713,10 @@ function drawChip(ctx, x, y, w, h, p, k, stars, roundsToWin) {
   const left = avail - roundsToWin * sr * 2.4 - 4;
   if (left > 50) {
     ctx.font = `${Math.floor(h * 0.22)}px system-ui, sans-serif`; ctx.fillStyle = '#cfe0ff';
-    let s = `💣${p.maxBombs} 🔥${p.range}`;
-    if (left > 80) s += ` 👟${p.speed}`;
-    if (p.kick) s += ' 🦶'; if (p.shield) s += ' 🛡️'; if (p.shots) s += ` 🔫${p.shots}`;
+    // the cards are small: what matters most goes in first, the rest only if it fits
+    let s = '';
+    const all = [p.shield && '🛡️' + (p.shieldT ? Math.ceil(p.shieldT / 60) : ''), p.shots && '🔫' + p.shots, '💣' + p.maxBombs, '🔥' + p.range, p.kick && '🦶', p.pet != null && '🐰', '👟' + p.speed];
+    for (const q of all) if (q && ctx.measureText(s + ' ' + q).width <= left) s += (s && ' ') + q;
     ctx.fillText(fit(ctx, s, left), lx + roundsToWin * sr * 2.4 + 2, y + h * 0.7);
   }
 }

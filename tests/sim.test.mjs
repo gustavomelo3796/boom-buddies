@@ -38,11 +38,15 @@ test('map: different seeds give different brick layouts and items', () => {
   assert.notDeepEqual(a.hidden, b.hidden);
 });
 
-test('items: weights give shield and gun about half of the others', () => {
+test('items: 1 in 10 bricks for bomb, fire, speed, kick; 1 in 30 for shield and gun; 1 in 40 for the animal', () => {
   const counts = {};
-  for (let k = 0; k < 10000; k++) { const t = pickItem(k / 10000); counts[t] = (counts[t] || 0) + 1; }
-  assert.equal(counts.bomb, 2000); assert.equal(counts.kick, 2000);
-  assert.equal(counts.shield, 1000); assert.equal(counts.gun, 1000);
+  for (let k = 0; k < 59000; k++) { const t = pickItem((k + 0.5) / 59000); counts[t] = (counts[t] || 0) + 1; }
+  const oneIn = t => Math.round(59000 / counts[t] / C.ITEM_CHANCE);
+  for (const t of ['bomb', 'fire', 'speed', 'kick']) assert.equal(oneIn(t), 10, t);
+  assert.equal(oneIn('shield'), 30); assert.equal(oneIn('gun'), 30); assert.equal(oneIn('pet'), 40);
+  const seen = new Set(); // animals really come in all 5 colours
+  for (let seed = 1; seed < 200; seed++) for (const h of generateMap('park', seed).hidden) if (h && h.startsWith('pet')) seen.add(h);
+  assert.deepEqual([...seen].sort(), ['pet0', 'pet1', 'pet2', 'pet3', 'pet4']);
   assert.equal(counts.full, undefined);
 });
 
@@ -174,11 +178,11 @@ test('gun: a shot from 6 squares away leaves time to step aside, up close it doe
   assert.equal(dodge(2, 18), false);
 });
 
-test('timer: 3:00 then OVERTIME 0:30 then blocks fall and crush players', () => {
+test('timer: 2:00, then the deathmatch starts at once: blocks fall and crush players, even on an animal', () => {
   const s = emptyRound();
-  run(s, C.ROUND_T);
-  assert.equal(s.phase, 'overtime');
-  run(s, C.OVERTIME_T);
+  assert.equal(C.ROUND_T, 120 * C.TPS); s.players[0].pet = 1;
+  run(s, C.ROUND_T - 1); assert.equal(s.phase, 'play');
+  run(s, 1);
   assert.equal(s.phase, 'closing');
   run(s, C.CLOSE_EVERY * 3);
   assert.equal(s.grid[I(1, 1)], BLOCK);
@@ -290,4 +294,30 @@ test('toy: standing a little off the middle of the belt still carries you; walki
   p.x = 3;
   for (let t = 0; t < 30; t++) step(s, { 0: { dx: 0, dy: 1 } });
   assert.ok(p.y > 3.9, 'y ' + p.y);
+});
+
+test('shield fades after 30 seconds; a new one starts the time again', () => {
+  const s = emptyRound(), p = s.players[0];
+  applyItem(p, 'shield'); run(s, 30 * 60 - 1); assert.equal(p.shield, true); run(s, 1); assert.equal(p.shield, false);
+  applyItem(p, 'shield'); run(s, 1000); applyItem(p, 'shield'); run(s, 1000); assert.equal(p.shield, true);
+});
+
+test('animal: fast as 5 speed upgrades, kicks bombs, and takes one hit for its rider', () => {
+  const s = emptyRound(), p = s.players[0]; s.players[1].x = 13; s.players[1].y = 11;
+  applyItem(p, 'pet3'); assert.equal(p.pet, 3); assert.equal(p.speed, 0);
+  run(s, 50, { 0: { dx: 1, dy: 0 } }); // 50 ticks at 0.12
+  assert.ok(Math.abs(p.x - 7) < 0.02, 'x ' + p.x);
+  p.x = 3; p.y = 1; s.bombs.push({ id: 1, x: 4, y: 1, owner: 1, fuse: 200, range: 1, vx: 0, vy: 0 });
+  run(s, 20, { 0: { dx: 1, dy: 0 } }); assert.ok(s.bombs[0].x > 5, 'bomb kicked');
+  s.bombs.length = 0; s.bombs.push({ id: 2, x: Math.round(p.x), y: 1, owner: 1, fuse: 1, range: 2, vx: 0, vy: 0 });
+  run(s, 1); assert.equal(p.alive, true); assert.equal(p.pet, null); assert.ok(s.events.some(e => e.k === 'petdie'));
+  run(s, C.INVULN_T); assert.equal(p.alive, true, 'the same fire does not get the rider too');
+  s.bombs.push({ id: 3, x: Math.round(p.x), y: 1, owner: 1, fuse: 1, range: 2, vx: 0, vy: 0 });
+  run(s, 1); assert.equal(p.alive, false);
+});
+
+test('animal with a shield: the shield goes first', () => {
+  const s = emptyRound(), p = s.players[0]; applyItem(p, 'pet0'); applyItem(p, 'shield');
+  s.bombs.push({ id: 2, x: 1, y: 1, owner: 1, fuse: 1, range: 2, vx: 0, vy: 0 });
+  run(s, 1); assert.equal(p.shield, false); assert.equal(p.pet, 0); assert.equal(p.alive, true);
 });
