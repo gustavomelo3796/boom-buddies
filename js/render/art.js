@@ -1,3 +1,4 @@
+import { assetList, hasAsset } from './manifest.js';
 // Picture art for arenas, bombs and power-ups (assets/art/<group>/<name>.png|jpg).
 // Anything missing simply falls back to the drawn-in-code version.
 const arts = new Map(); // 'park/brick' -> { c: canvas|img, w, h }
@@ -41,9 +42,11 @@ function tinted(pic, color, alpha) {
   return { c: o, w: pic.w, h: pic.h };
 }
 
-function loadAll() {
+async function loadAll() {
   if (typeof Image === 'undefined' || typeof document === 'undefined') return;
+  const list = await assetList;
   for (const [group, names] of Object.entries(LIST)) for (const name of names) {
+    if (!hasAsset(list, `art/${group}/${name}.${name === 'bg' ? 'jpg' : 'png'}`)) continue;
     const img = new Image();
     img.onload = () => {
       const key = `${group}/${name}`;

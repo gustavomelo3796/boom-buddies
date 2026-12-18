@@ -1,3 +1,4 @@
+import { assetList, hasAsset } from './manifest.js';
 // Eight original cartoon characters (4 women, 3 men, 1 cute monster), each with 8 free outfits.
 // Everything is drawn with Canvas paths: big heads, big eyes, thick outlines.
 
@@ -576,10 +577,12 @@ export function pictureOutfits(ci) {
   return list;
 }
 
-function loadPictures() {
+async function loadPictures() {
   if (typeof Image === 'undefined' || typeof document === 'undefined') return;
+  const list = await assetList;
   CHARACTERS.forEach((ch, ci) => {
     for (let oi = 0; oi < 8; oi++) for (const view of ['', '-back', '-side']) {
+      if (!hasAsset(list, `characters/${ch.id}/${oi + 1}${view}.png`)) continue;
       const img = new Image();
       img.onload = () => {
         const pic = preparePicture(img);
