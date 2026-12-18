@@ -50,7 +50,7 @@ A 4-player online party game for the user's family (user, wife, family) to play 
 - **Rarity** (user decision: shield and gun are harder to find than normal power-ups). Chance per brick (user decision): Bomb, Fire, Speed, Kick 1 in 10 each; Shield 1 in 20; Gun and rabbit 1 in 25 each.
 - **Rabbit to ride** (user decision): as fast as 5 speed upgrades, kicks bombs, and dies instead of its rider when hit (then 1 s invulnerable). A shield is used up first. Five of our own designs, random: light blue with Christmas cap, black with boxing gloves, blue with sunglasses, pink with fur-trimmed coat, yellow with flower crown and pearls. The closing walls still kill.
 - **Bot levels** (user decision): Normal (default), Hard, Extreme (the original full-strength bot). Picked by the host in the room.
-- **Phone camera** (user decision): stays close to your own character, whole board once you are out. Slim player cards along the top.
+- **Phone camera** (user decision): never zooms: the whole arena stays in view, as big as the screen height allows. Player cards in the side columns.
 - **Ice** shows moving light, glints and a snowy edge; players slide in a surfing pose with ice chips (user decision).
 - **Controller Settings** (user decision): on phones the joystick and bomb button can be placed and sized anywhere from the home screen; they are locked during a game.
 - Round: 2:00 timer (user decision), then the DEATHMATCH starts at once: blocks drop in a spiral from the edges inward (~26 s to fill the arena) until one player is left or the arena is full; being hit kills.

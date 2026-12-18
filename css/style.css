@@ -361,3 +361,10 @@ html.narrow .help-items, html.narrow .help-basics { grid-template-columns: 1fr; 
 #controls .stick, #controls .act { z-index: 1; cursor: grab; outline: 2px dashed rgba(255,255,255,.75); outline-offset: 5px; }
 #controls .act:active { transform: none; box-shadow: 0 6px 0 #b84f0d; }
 #controls .bad { outline-color: #ff3b3b; outline-width: 4px; }
+
+/* ---------- iPhone app from the Home Screen: cover the whole screen ---------- */
+html.tall, html.tall body { height: var(--tall); overflow: visible; overscroll-behavior: none; }
+html.tall #app { position: absolute; }
+html.rot .screen:not(#game) { padding: 0 var(--sr, 0px) 0 var(--sl, 0px); }
+html.rot .panel { max-width: 100%; }
+html.rot .mute:not(.in-game) { right: calc(8px + var(--sr, 0px)); }

@@ -25,6 +25,8 @@ export function has3D(arenaId) {
 }
 
 /** 3D works here (whatever arena is showing). */
+/** The colour of the ground around the arena that is showing. */
+export const groundColor = () => '#' + scene.background.getHexString();
 export const is3D = () => ready && !failed;
 
 /** Loads the 3D library and prepares the board. Safe to call early; the 2D board stays in use if 3D is not available. */
@@ -200,15 +202,11 @@ export function fit3D(cw, ch, rect) {
   cam.setViewOffset(cw, ch, dx, dy, cw, ch);
   return B.fit = { key, dist: hi, t: (b.x1 - b.x0) / W, ox: b.x0 - dx, oy: b.y0 - dy };
 }
-const CLOSE = 1.65; // how much closer the camera is on phones
-/** near: phones. The camera stays close to your own character (meSlot); once you are out it shows the whole board. */
-function follow(snap, dt, playing, time, near, meSlot) {
+/** still: phones. The camera never moves in during play, so everyone and the whole board stay in view. */
+function follow(snap, dt, playing, time, still) {
   let zoom = 1, fx = 7, fz = 6;
   const live = snap.players.filter(p => p.alive), lim = (a, m) => Math.max(-m, Math.min(m, a));
-  const me = near && snap.tick > 0 && snap.phase !== 'over' && live.find(p => p.slot === meSlot);
-  if (me) { // your place on the screen matches your place on the board, so you are never under the thumbs or the player cards
-    zoom = CLOSE; fx += (me.x - 7) * (1 - 1 / zoom); fz += (me.y - 6) * (1 - 1 / zoom) - 0.8 * (1 - (me.y - 1) / 10); // a little extra room under the cards
-  } else if (!near && playing && live.length) { // move in as far as possible with everyone alive (and the squares around them) in view
+  if (!still && playing && live.length) { // move in as far as possible with everyone alive (and the squares around them) in view
     const xs = live.map(p => p.x), ys = live.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     zoom = Math.max(1, Math.min(1.2, W / (x1 - x0 + 7), H / (y1 - y0 + 7)));
     fx += lim((x0 + x1) / 2 - 7, W / 2 * (1 - 1 / zoom)); fz += lim((y0 + y1) / 2 - 6, H / 2 * (1 - 1 / zoom));
@@ -219,7 +217,7 @@ function follow(snap, dt, playing, time, near, meSlot) {
     if (time > (B.party || 0)) { B.party = time + 0.35; B.fx.confetti(champ.x, champ.y, time); }
   }
   const e = 1 - Math.exp(-dt * (champ ? 3 : 1.5));
-  B.focus.lerp(B.v.set(fx, 0, fz), me ? 1 - Math.exp(-dt * 4) : e); B.zoom += (zoom - B.zoom) * e;
+  B.focus.lerp(B.v.set(fx, 0, fz), e); B.zoom += (zoom - B.zoom) * e;
   place(B.v.copy(B.focus), B.fit.dist / B.zoom);
 }
 
@@ -231,13 +229,13 @@ export function render3D(cw, ch, rect, view) {
   const dpr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][quality]), key = cw + 'x' + ch;
   if (dprNow !== dpr || sizeKey !== key) { R.setPixelRatio(dpr); R.setSize(cw, ch, false); dprNow = dpr; sizeKey = key; }
   if (snap.tick < B.tick) { B.grid = ''; B.fires.clear(); B.bits.length = 0; B.falling.clear(); B.focus.set(7, 0, 6); B.zoom = 1; B.fx.clear(); } // a new round
-  if (snap.tick === 0 && B.tick !== 0) { // round starts: begin close to your own character, then pull back
+  if (snap.tick === 0 && B.tick !== 0 && !view.still) { // round starts: begin close to your own character, then pull back
     const me = snap.players.find(p => p.slot === view.meSlot); B.focus.set(me ? me.x : 7, 0, me ? me.y : 6); B.zoom = 2.1; B.party = 0;
   }
   B.down = view.result === 'below' ? 1.1 : view.result ? 0.5 : 0; B.side = view.result === 'side'; B.tick = snap.tick;
   const fit = fit3D(cw, ch, rect);
   if (view.look) place(B.v.set(view.look.x, 0, view.look.z), fit.dist / view.look.zoom); // a fixed picture (How to Play)
-  else follow(snap, dt, view.playing, time, view.near, view.meSlot);
+  else follow(snap, dt, view.playing, time, view.still);
   B.fireMat.uniforms.uT.value = time % 1000;
   updateGrid(snap, time); updateFire(snap, time); updateItems(snap, time); updateBombs(snap, time); updatePlayers(snap, view); updateSmall(snap, view); B.fx.update(time, quality);
   if (!view.dry) { R.render(scene, cam); warmed.add(B.arena); }

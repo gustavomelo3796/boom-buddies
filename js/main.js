@@ -5,9 +5,9 @@ import { createRound, step, snapshot } from './game/sim.js';
 import { botInput, LEVELS } from './game/bot.js';
 import { CHARACTERS, SLOT_COLORS, drawCharacter, drawPortrait, pictureOutfits } from './render/characters.js';
 import { drawWorld, drawHud, drawHudPhone, drawItem } from './render/draw.js';
-import { init3D, warm3D, has3D, is3D, render3D, fit3D, debug3D } from './render/board3d.js';
+import { init3D, warm3D, has3D, is3D, groundColor, render3D, fit3D, debug3D } from './render/board3d.js';
 import { createInput, isTouch } from './input.js';
-import { viewSize, insets, applyRotation, setupFullscreen, setupIosTip } from './phone.js';
+import { viewSize, insets, edgeColor, applyRotation, setupFullscreen, setupIosTip } from './phone.js';
 import { setupKeyboard } from './keyboard.js';
 import { createGuestView } from './predict.js';
 import { unlockAudio, sfx, music, isMuted, setMuted } from './audio.js';
@@ -548,14 +548,14 @@ function resizeGame() {
   ({ w: gw, h: gh } = viewSize());
   gctx = canvasFit(gameCanvas, gw, gh);
   safe = insets();
-  // Phones held sideways: slim player cards along the top, controls in the side columns, camera close to your character.
+  // Phones held sideways: the arena uses the full height, player cards and controls go in the side columns.
   phoneLayout = isTouch() && gw / gh > 1.4 && gh < 600;
   sizeControls();
 }
 const hudTop = () => Math.round(Math.max(40, Math.min(64, gh * 0.1)));
-// Where the 3D board sits: below the cards on phones (leaving room for thumbs), below the top bar elsewhere.
+// Where the 3D board sits: all the height on phones (leaving room for thumbs), below the top bar elsewhere.
 function boardRect() {
-  if (phoneLayout) { const m = Math.max(104, safe.left, safe.right); return { x: m, y: 46, w: gw - m * 2, h: gh - 50 }; }
+  if (phoneLayout) { const m = Math.max(104, safe.left, safe.right); return { x: m, y: -10, w: gw - m * 2, h: gh + 24 }; } // a little of the outer wall may go off the screen, so the squares get bigger
   const top = hudTop() + 8; return { x: 8, y: top, w: gw - 16, h: gh - top - 8 };
 }
 // The screen, the arena on it, and the usual places of the joystick and the action button: in the side columns on phones.
@@ -566,7 +566,7 @@ function controlLayout() {
   let ss = small ? 130 : 150, as = small ? 104 : 120, sx = safe.left + 18 + ss / 2, ax = safe.right + 22 + as / 2;
   if (phoneLayout) {
     const sL = Math.max(0, x - safe.left), sR = Math.max(0, x - safe.right);
-    ss = Math.round(Math.max(96, Math.min(160, sL - 14, gh * 0.42))); as = Math.round(Math.max(84, Math.min(130, sR - 20, gh * 0.34)));
+    ss = Math.round(Math.max(116, Math.min(160, sL - 14, gh * 0.42))); as = Math.round(Math.max(102, Math.min(130, sR - 20, gh * 0.34)));
     sx = safe.left + Math.max(sL, ss + 8) / 2; ax = safe.right + Math.max(sR, as + 8) / 2;
   }
   const usual = { stick: { s: ss, x: Math.round(sx), y: Math.round(gh - Math.max(10, safe.bottom + 10) - ss / 2) }, act: { s: as, x: Math.round(gw - ax), y: Math.round(gh - Math.max(16, safe.bottom + 16) - as / 2) } };
@@ -576,7 +576,7 @@ function controlLayout() {
 function sizeControls() {
   if (!isTouch()) return;
   const L = controlLayout(), mine = loadControls();
-  placeControls({ stick: $('stick'), knob: $('knob'), act: $('actBtn') }, mine ? toPixels(mine, gw, gh, safe) : L.usual, phoneLayout ? [0, gw] : [L.board.x, L.board.x + L.board.t * C.W]); // the close camera brings the arena under the buttons
+  placeControls({ stick: $('stick'), knob: $('knob'), act: $('actBtn') }, mine ? toPixels(mine, gw, gh, safe) : L.usual, [L.board.x, L.board.x + L.board.t * C.W]);
 }
 addEventListener('resize', () => { resizeGame(); updateRotate(); if (current === 'controls') controls.draw(); });
 addEventListener('orientationchange', () => setTimeout(() => { resizeGame(); updateRotate(); }, 200));
@@ -630,15 +630,16 @@ function frame(now) {
     }
     drawn = snap;
     const use3D = has3D(snap.arenaId);
+    if (use3D) edgeColor(groundColor());
     if (canvas3D.hidden === use3D) { canvas3D.hidden = !use3D; sizeControls(); }
     if (use3D) {
       gctx.clearRect(0, 0, gw, gh);
-      render3D(gw, gh, boardRect(), { snap, meSlot: mySlot, time, dt, effects, playing: !view.banner && snap.phase !== 'over', near: phoneLayout, result: !resultUp() ? '' : document.documentElement.classList.contains('compact') ? 'side' : 'below' });
-      if (phoneLayout) drawHudPhone(gctx, gw, safe, snap, view.stars || {}, view.rtw || 2, time);
+      const a = render3D(gw, gh, boardRect(), { snap, meSlot: mySlot, time, dt, effects, playing: !view.banner && snap.phase !== 'over', still: phoneLayout, result: !resultUp() ? '' : document.documentElement.classList.contains('compact') ? 'side' : 'below' });
+      if (phoneLayout) drawHudPhone(gctx, gw, a, safe, snap, view.stars || {}, view.rtw || 2, time);
       else drawHud(gctx, gw, hudTop(), snap, view.stars || {}, view.rtw || 2, time);
     } else if (phoneLayout) {
-      drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: 46 });
-      drawHudPhone(gctx, gw, safe, snap, view.stars || {}, view.rtw || 2, time);
+      const a = drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: 4 });
+      drawHudPhone(gctx, gw, a, safe, snap, view.stars || {}, view.rtw || 2, time);
     } else {
       const top = hudTop();
       drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: top });
@@ -662,11 +663,12 @@ function frame(now) {
     if ($('actIcon').dataset.k !== icon) { $('actIcon').dataset.k = icon; $('actIcon').innerHTML = `<img src="assets/art/shared/${gun ? 'blaster' : 'bomb'}.png" alt="" onerror="this.replaceWith('${gun ? '🔫' : '💣'}')">`; }
     $('actShots').textContent = gun ? me.shots : '';
     if (me && !me.alive && !view.banner && snap.phase !== 'over') {
-      gctx.fillStyle = 'rgba(0,0,0,.45)'; const y = phoneLayout ? 48 : gh - 44; gctx.fillRect(0, y, gw, 44);
+      gctx.fillStyle = 'rgba(0,0,0,.45)'; const y = phoneLayout ? 40 : gh - 44; gctx.fillRect(0, y, gw, 44);
       gctx.fillStyle = '#fff'; gctx.font = 'bold 20px "Baloo 2", sans-serif'; gctx.textAlign = 'center'; gctx.textBaseline = 'middle';
       gctx.fillText('You are out this round – watching…', gw / 2, y + 22);
     }
   }
+  if (current !== 'game') edgeColor('#8fc3df');
   // guest: send input
   sendGuestInput(false);
   requestAnimationFrame(frame);

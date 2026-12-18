@@ -14,7 +14,10 @@ export function applyRotation() {
   } else {
     Object.assign(app.style, { width: '', height: '', left: '', top: '' });
   }
-  const v = viewSize();
+  document.documentElement.classList.toggle('tall', rotated && gap() > 0);
+  document.documentElement.style.setProperty('--tall', tall() + 'px');
+  const v = viewSize(), z = insets();
+  document.documentElement.style.setProperty('--sl', z.left + 'px'); document.documentElement.style.setProperty('--sr', z.right + 'px');
   // 1% of the app's width/height, used by the CSS instead of vw/vh (which follow the real screen).
   document.documentElement.style.setProperty('--vw', v.w / 100 + 'px');
   document.documentElement.style.setProperty('--vh', v.h / 100 + 'px');
@@ -29,22 +32,39 @@ export function viewSize() {
 }
 // Opened from an iPhone's Home Screen, the page is told a height without the status bar although it covers the whole screen:
 // the difference showed as an empty strip. Use the real height there.
-function tall() {
-  const gap = isIOS() && isStandalone() ? screen.height - innerHeight : 0;
-  return gap > 0 && gap <= 70 ? screen.height : innerHeight;
+// The page itself must be that tall too (html.tall in the CSS): iPhones draw nothing outside the page.
+function gap() {
+  const g = isIOS() && isStandalone() ? screen.height - innerHeight : 0;
+  return g > 0 && g <= 70 ? g : 0;
+}
+const tall = () => innerHeight + gap();
+// A page taller than the window could be pushed around with a finger: keep it in place.
+addEventListener('scroll', () => { if (scrollY || scrollX) scrollTo(0, 0); });
+addEventListener('touchmove', e => {
+  if (!document.documentElement.classList.contains('tall')) return;
+  for (let el = e.target; el && el !== document.body; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return;
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+/** The colour behind everything: if a phone still leaves an edge uncovered, it blends in with the picture. */
+let edge = '';
+export function edgeColor(c) {
+  if (c === edge) return; edge = c;
+  document.documentElement.style.backgroundColor = document.body.style.backgroundColor = c;
+  document.querySelector('meta[name=theme-color]').content = c;
 }
 
 // Convert a finger movement on the screen into app coordinates.
 export function toApp(dx, dy) { return rotated ? [dy, -dx] : [dx, dy]; }
 
 // Safe-area insets (notch / home bar), in app coordinates.
-const probe = document.createElement('div');
+const probe = document.createElement('div'); probe.id = 'safeProbe';
 probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
 document.body.appendChild(probe);
 export function insets() {
   const cs = getComputedStyle(probe);
   const t = parseFloat(cs.paddingTop) || 0, r = parseFloat(cs.paddingRight) || 0, b = parseFloat(cs.paddingBottom) || 0, l = parseFloat(cs.paddingLeft) || 0;
-  return rotated ? { top: l, right: t, bottom: r, left: b } : { top: t, right: r, bottom: b, left: l };
+  // turned 90° clockwise: the top of the phone (clock, camera) is the left side of the game
+  return rotated ? { top: r, right: Math.max(b, gap()), bottom: l, left: t } : { top: t, right: r, bottom: b, left: l };
 }
 
 export const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
