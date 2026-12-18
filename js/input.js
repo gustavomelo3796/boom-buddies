@@ -1,3 +1,4 @@
+import { isTouch, toApp } from './phone.js';
 // Keyboard + touch controls. Exposes the current direction and a press counter for the action button.
 export function createInput({ stick, knob, actBtn, onChange = () => {} }) {
   const st = { dx: 0, dy: 0, presses: 0 };
@@ -27,7 +28,7 @@ export function createInput({ stick, knob, actBtn, onChange = () => {} }) {
   function stickMove(e) {
     const r = stick.getBoundingClientRect();
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let x = e.clientX - cx, y = e.clientY - cy;
+    let [x, y] = toApp(e.clientX - cx, e.clientY - cy);
     const max = r.width / 2;
     const len = Math.hypot(x, y);
     if (len > max) { x = x / len * max; y = y / len * max; }
@@ -50,4 +51,4 @@ export function createInput({ stick, knob, actBtn, onChange = () => {} }) {
   };
 }
 
-export const isTouch = () => matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+export { isTouch };

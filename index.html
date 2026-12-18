@@ -10,13 +10,14 @@
   <title>Boom Buddies</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
+<div id="app">
   <!-- HOME -->
   <section id="home" class="screen active">
     <div class="panel home-panel">
@@ -35,6 +36,7 @@
       </div>
       <button id="soloBtn" class="btn ghost">Practice vs 3 bots</button>
       <p id="homeMsg" class="msg"></p>
+      <div id="iosTip" class="ios-tip hidden">📲 <b>Play full screen:</b> tap <b>Share</b> <span class="share-ic">⬆︎</span> then <b>“Add to Home Screen”</b>, and open Boom Buddies from your Home Screen. <button id="iosTipClose" class="tip-x">✕</button></div>
     </div>
   </section>
 
@@ -105,6 +107,7 @@
 
   <div id="rotate" class="rotate hidden"><div>📱↻<p>Turn your phone sideways to play</p></div></div>
   <div id="toast" class="toast hidden"></div>
+</div>
 
   <script type="module" src="js/main.js"></script>
 </body>

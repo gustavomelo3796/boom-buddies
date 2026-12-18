@@ -4,8 +4,9 @@ import { ARENAS, getArena } from './game/arenas.js';
 import { createRound, step, snapshot } from './game/sim.js';
 import { botInput } from './game/bot.js';
 import { CHARACTERS, SLOT_COLORS, drawCharacter, drawPortrait, pictureOutfits } from './render/characters.js';
-import { drawWorld, drawHud, drawItem } from './render/draw.js';
+import { drawWorld, drawHud, drawHudSide, drawItem } from './render/draw.js';
 import { createInput, isTouch } from './input.js';
+import { viewSize, insets, applyRotation, setupFullscreen, setupIosTip } from './phone.js';
 import { unlockAudio, sfx } from './audio.js';
 import { hostRoom, joinRoom } from './net.js';
 
@@ -502,12 +503,35 @@ function sendGuestInput(force) {
 setInterval(() => sendGuestInput(true), 200);
 const gameCanvas = $('view');
 let gctx = null, gw = 0, gh = 0;
+let phoneLayout = false, safe = { top: 0, right: 0, bottom: 0, left: 0 };
 function resizeGame() {
-  gw = innerWidth; gh = innerHeight;
+  applyRotation();
+  ({ w: gw, h: gh } = viewSize());
   gctx = canvasFit(gameCanvas, gw, gh);
+  safe = insets();
+  // Phones held sideways: arena uses the full height, player cards and controls go in the side columns.
+  phoneLayout = isTouch() && gw / gh > 1.4 && gh < 600;
+  sizeControls();
+}
+// Fit the joystick and action button into the side columns on phones.
+function sizeControls() {
+  const stick = $('stick'), knob = $('knob'), act = $('actBtn');
+  if (!phoneLayout) { for (const el of [stick, knob, act]) el.removeAttribute('style'); return; }
+  const t = Math.floor(Math.min(gw / C.W, (gh - 4) / C.H));
+  const col = (gw - t * C.W) / 2;
+  const sL = Math.max(0, col - safe.left), sR = Math.max(0, col - safe.right);
+  const ss = Math.round(Math.max(96, Math.min(160, sL - 14, gh * 0.42)));
+  const as = Math.round(Math.max(84, Math.min(130, sR - 20, gh * 0.34)));
+  Object.assign(stick.style, { width: ss + 'px', height: ss + 'px', left: Math.round(safe.left + (sL - ss) / 2) + 'px', bottom: Math.round(Math.max(10, safe.bottom + 10)) + 'px' });
+  const ks = Math.round(ss * 0.44);
+  Object.assign(knob.style, { width: ks + 'px', height: ks + 'px', margin: `${-ks / 2}px 0 0 ${-ks / 2}px` });
+  Object.assign(act.style, { width: as + 'px', height: as + 'px', right: Math.round(safe.right + (sR - as) / 2) + 'px', bottom: Math.round(Math.max(16, safe.bottom + 16)) + 'px' });
 }
 addEventListener('resize', () => { resizeGame(); updateRotate(); });
+addEventListener('orientationchange', () => setTimeout(() => { resizeGame(); updateRotate(); }, 200));
 resizeGame();
+setupFullscreen();
+setupIosTip($('iosTip'), $('iosTipClose'));
 
 function enterGame() {
   show('game');
@@ -516,8 +540,7 @@ function enterGame() {
 }
 
 function updateRotate() {
-  const need = current === 'game' && isTouch() && innerHeight > innerWidth;
-  $('rotate').classList.toggle('hidden', !need);
+  $('rotate').classList.add('hidden'); // the app turns itself sideways instead
 }
 
 let lastFrame = performance.now();
@@ -543,9 +566,14 @@ function frame(now) {
         return { ...p, x: sm.x, y: sm.y };
       }) };
     }
-    const top = Math.round(Math.max(40, Math.min(64, gh * 0.1)));
-    drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: top });
-    drawHud(gctx, gw, top, snap, view.stars || {}, view.rtw || 2, time);
+    if (phoneLayout) {
+      const a = drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: 4 });
+      drawHudSide(gctx, gw, gh, a, safe, snap, view.stars || {}, view.rtw || 2, time);
+    } else {
+      const top = Math.round(Math.max(40, Math.min(64, gh * 0.1)));
+      drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: top });
+      drawHud(gctx, gw, top, snap, view.stars || {}, view.rtw || 2, time);
+    }
     // banner
     const b = $('banner');
     if (view.banner) { if (b.innerHTML !== view.banner) b.innerHTML = view.banner; b.classList.remove('hidden'); }

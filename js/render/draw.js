@@ -494,6 +494,59 @@ export function drawHud(ctx, cw, top, snap, stars, roundsToWin, time) {
   }
 }
 
+// Phone layout: timer on the arena's top wall, two player cards in each side column.
+export function drawHudSide(ctx, cw, ch, a, safe, snap, stars, roundsToWin, time) {
+  const { t, ox, oy } = a;
+  // timer pill over the top wall
+  const sec = Math.ceil(snap.timer / 60);
+  const txt = snap.phase === 'closing' ? '!!' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const pw = t * 3.4, ph = t * 0.9, px = ox + (W * t - pw) / 2, py = oy + t * 0.05;
+  rr(ctx, px, py, pw, ph, ph / 2);
+  ctx.fillStyle = snap.phase === 'play' ? 'rgba(30,40,90,.92)' : 'rgba(190,35,40,.95)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const label = snap.phase === 'overtime' ? 'OVERTIME ' : snap.phase === 'closing' ? 'CLOSING ' : '';
+  ctx.font = `bold ${Math.floor(ph * 0.62)}px "Baloo 2", system-ui, sans-serif`;
+  ctx.fillText(fit(ctx, label + txt, pw - 10), px + pw / 2, py + ph * 0.55);
+  // side columns
+  const colL = [safe.left + 6, ox - 6], colR = [ox + W * t + 6, cw - safe.right - 6];
+  const chipH = Math.round(Math.min(58, Math.max(40, ch * 0.13)));
+  for (let k = 0; k < 4; k++) {
+    const [x0, x1] = k < 2 ? colL : colR;
+    const w = x1 - x0;
+    if (w < 40) continue;
+    const y = Math.max(6, safe.top + 6) + (k % 2) * (chipH + 6);
+    drawChip(ctx, x0, y, w, chipH, snap.players.find(q => q.slot === k), k, stars, roundsToWin);
+  }
+}
+
+function drawChip(ctx, x, y, w, h, p, k, stars, roundsToWin) {
+  rr(ctx, x, y, w, h, 12);
+  ctx.fillStyle = p ? (p.alive ? 'rgba(20,28,64,.82)' : 'rgba(0,0,0,.55)') : 'rgba(20,28,64,.4)'; ctx.fill();
+  ctx.strokeStyle = SLOT_COLORS[k]; ctx.lineWidth = 3; ctx.stroke();
+  if (!p) return;
+  const ps = h - 10;
+  ctx.save(); rr(ctx, x + 5, y + 5, ps, ps, 9); ctx.clip();
+  ctx.fillStyle = CHARACTERS[p.char].color; ctx.fillRect(x + 5, y + 5, ps, ps);
+  drawPortrait(ctx, p.char, p.outfit, x + 5 + ps / 2, y + 5, ps);
+  ctx.restore();
+  if (!p.alive) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(x + 5, y + 5, ps, ps); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${ps * 0.55}px sans-serif`; ctx.fillText('✕', x + 5 + ps / 2, y + 5 + ps / 2); }
+  const lx = x + ps + 11, avail = w - ps - 16;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+  ctx.font = `bold ${Math.floor(h * 0.3)}px "Baloo 2", system-ui, sans-serif`;
+  ctx.fillText(fit(ctx, p.name, avail), lx, y + h * 0.3);
+  const st = stars[k] || 0, sr = Math.max(5, h * 0.1);
+  for (let s2 = 0; s2 < roundsToWin; s2++) drawStar(ctx, lx + sr + s2 * sr * 2.4, y + h * 0.7, sr, s2 < st ? '#ffd23f' : 'rgba(255,255,255,.25)');
+  const left = avail - roundsToWin * sr * 2.4 - 4;
+  if (left > 50) {
+    ctx.font = `${Math.floor(h * 0.22)}px system-ui, sans-serif`; ctx.fillStyle = '#cfe0ff';
+    let s = `💣${p.maxBombs} 🔥${p.range}`;
+    if (left > 80) s += ` 👟${p.speed}`;
+    if (p.kick) s += ' 🦶'; if (p.shield) s += ' 🛡️'; if (p.shots) s += ` 🔫${p.shots}`;
+    ctx.fillText(fit(ctx, s, left), lx + roundsToWin * sr * 2.4 + 2, y + h * 0.7);
+  }
+}
+
 function fit(ctx, s, w) {
   if (ctx.measureText(s).width <= w) return s;
   while (s.length > 1 && ctx.measureText(s + '…').width > w) s = s.slice(0, -1);
