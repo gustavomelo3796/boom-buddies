@@ -7,10 +7,10 @@ const idx = (x, y) => y * W + x;
 const D4 = Object.values(C.DIRS);
 
 /** ticks until each tile is on fire (Infinity = safe). extraBomb = hypothetical {x,y,range,fuse}. */
-export function dangerMap(s, extraBomb = null) {
+export function dangerMap(s, extraBomb = null, unseen = null) {
   const danger = new Array(W * H).fill(Infinity);
   for (let i = 0; i < W * H; i++) if (s.flame[i] > 0) danger[i] = 0;
-  const bombs = s.bombs.map(b => ({ x: Math.round(b.x), y: Math.round(b.y), range: b.range, t: b.fuse }));
+  const bombs = s.bombs.filter(b => !unseen || !unseen(b)).map(b => ({ x: Math.round(b.x), y: Math.round(b.y), range: b.range, t: b.fuse }));
   if (extraBomb) bombs.push({ ...extraBomb });
   // Chain reactions: a bomb inside another's blast goes off no later than that one.
   for (let pass = 0; pass < 3; pass++) {
@@ -132,12 +132,12 @@ function rnd(a, b, c) {
 }
 // Each bot has its own personality: how keen it is to bomb, to chase, and to pick up items.
 const PERSONALITY = [
-  { bomb: 0.35, chase: 1.0, greed: 6 },
-  { bomb: 0.2, chase: 0.6, greed: 9 },
-  { bomb: 0.5, chase: 1.4, greed: 4 },
-  { bomb: 0.28, chase: 0.8, greed: 7 },
+  { bomb: 0.35, chase: 1.0, greed: 6, react: 45 },
+  { bomb: 0.2, chase: 0.6, greed: 9, react: 60 },
+  { bomb: 0.5, chase: 1.4, greed: 4, react: 70 },
+  { bomb: 0.28, chase: 0.8, greed: 7, react: 52 },
 ];
-// Memory per round: where each bot has been standing, to notice when it is going round in circles.
+// Memory per round: each bot's current plans (where it is fleeing or roaming to, when it may attack again).
 const memo = new WeakMap();
 
 export function botInput(s, slot) {
@@ -146,29 +146,46 @@ export function botInput(s, slot) {
   if (!p || !p.alive || p.jump) return none;
   const cx = Math.round(p.x), cy = Math.round(p.y), me = idx(cx, cy);
   const perTile = Math.ceil(1 / (C.BASE_SPEED + p.speed * C.SPEED_STEP));
-  const danger = dangerMap(s);
-  const enemies = s.players.filter(q => q.alive && q.slot !== slot);
   const me_ = PERSONALITY[slot % 4];
+  // Like a person, a bot needs a moment to notice a bomb someone else just put down.
+  const danger = dangerMap(s, null, b => b.owner !== slot && C.FUSE - b.fuse < me_.react);
+  const enemies = s.players.filter(q => q.alive && q.slot !== slot);
   let mm = memo.get(s); if (!mm) memo.set(s, mm = {});
-  const mem = mm[slot] || (mm[slot] = { visits: new Map(), wander: -1, until: 0 });
-  if (s.tick % 30 === 0) { // every half second, remember the square; forget old ones slowly
-    mem.visits.set(me, (mem.visits.get(me) || 0) + 1);
-    if (s.tick % 600 === 0) mem.visits.clear();
-  }
-  // Going in circles in the same few squares: wander somewhere new for a few seconds.
-  if ((mem.visits.get(me) || 0) > 8 && s.tick > mem.until) {
-    mem.visits.clear();
-    mem.wander = Math.floor(rnd(s.tick, slot, 7) * W * H); mem.until = s.tick + 240;
-  }
+  const mem = mm[slot] || (mm[slot] = { flee: -1, roam: -1, roamUntil: 0, nextAttack: 0, n: 0, wait: 0, waitAgain: 0 });
+  const spots = enemies.map(e => [Math.round(e.x), Math.round(e.y)]);
+  // Keep some space: standing on or right beside another player is a bad spot.
+  const crowd = i => {
+    let c = 0;
+    for (const [ex, ey] of spots) { const d = Math.abs(ex - i % W) + Math.abs(ey - ((i / W) | 0)); c += d === 0 ? 10 : d === 1 ? 4 : 0; }
+    return c;
+  };
 
-  // 1. Get out of danger.
+  // Two players on one square going the same way look like one: the later one lets the other go first.
+  if (s.tick >= mem.waitAgain && enemies.some(e => e.slot < slot && Math.abs(e.x - p.x) + Math.abs(e.y - p.y) < 0.6)) {
+    mem.wait = s.tick + perTile + 4; mem.waitAgain = s.tick + perTile * 3;
+  }
+  const waiting = s.tick < mem.wait;
+
+  // 1. Get out of danger. Pick a safe square once and stick to it; each bot likes different squares,
+  //    so two bots in the same place run different ways.
   if (danger[me] !== Infinity) {
     const { dist, prev } = bfs(s, cx, cy, danger, perTile, false);
-    let best = -1;
-    for (let i = 0; i < W * H; i++) if (dist[i] >= 0 && danger[i] === Infinity && (best < 0 || dist[i] < dist[best])) best = i;
-    if (best < 0) return { ...stepToward(p, me), act: false };
-    return { ...stepToward(p, best === me ? me : firstStep(prev, me, best)), act: false };
+    const ok = i => i >= 0 && dist[i] >= 0 && danger[i] === Infinity;
+    if (!ok(mem.flee)) {
+      mem.n++;
+      let best = -1, bs = Infinity;
+      for (let i = 0; i < W * H; i++) {
+        if (!ok(i)) continue;
+        const sc = dist[i] + crowd(i) + rnd(i, slot, mem.n) * 3;
+        if (sc < bs) { bs = sc; best = i; }
+      }
+      mem.flee = best;
+    }
+    if (mem.flee < 0) return { ...stepToward(p, me), act: false };
+    if (waiting && danger[me] > (dist[mem.flee] + 1) * perTile + 45) return { ...stepToward(p, me), act: false };
+    return { ...stepToward(p, firstStep(prev, me, mem.flee)), act: false };
   }
+  mem.flee = -1;
 
   // 2. Shoot a player in a clear straight line.
   if (p.shots > 0) {
@@ -203,54 +220,70 @@ export function botInput(s, slot) {
   if (p.shots === 0 && myBombs < p.maxBombs && centred && !bombAt(s, cx, cy)) {
     let worth = false;
     for (const [dx, dy] of D4) if (s.grid[idx(cx + dx, cy + dy)] === BRICK && !s.burn[idx(cx + dx, cy + dy)]) worth = true;
-    for (const e of enemies) {
-      const ex = Math.round(e.x), ey = Math.round(e.y);
-      if ((ex === cx || ey === cy) && Math.abs(ex - cx) + Math.abs(ey - cy) <= p.range && clearLine(s, cx, cy, ex, ey)) worth = true;
-    }
-    if (worth && rnd(s.tick, slot, 3) < me_.bomb) {
+    // A player in reach of the blast (but not on this very square, or both would just keep bombing each other).
+    const inReach = ([ex, ey]) => {
+      const d = Math.abs(ex - cx) + Math.abs(ey - cy);
+      return d > 0 && d <= p.range && (ex === cx || ey === cy) && clearLine(s, cx, cy, ex, ey);
+    };
+    const aim = spots.filter(inReach);
+    const attack = aim.length > 0 && (s.tick + slot) % 6 === 0;
+    if ((worth && rnd(s.tick, slot, 3) < me_.bomb) || attack) {
       const d2 = dangerMap(s, { x: cx, y: cy, range: p.range, t: C.FUSE });
-      const { dist } = bfs(s, cx, cy, d2, perTile, false);
-      let escape = false;
-      for (let i = 0; i < W * H; i++) if (dist[i] > 0 && d2[i] === Infinity && dist[i] * perTile < C.FUSE - 30) { escape = true; break; }
-      if (escape) return { dx: 0, dy: 0, act: true };
+      const canEscape = (x, y, pt) => {
+        const { dist } = bfs(s, x, y, d2, pt, false);
+        for (let i = 0; i < W * H; i++) if (dist[i] > 0 && d2[i] === Infinity && dist[i] * pt < C.FUSE - 30) return true;
+        return false;
+      };
+      // Attack when the timing is right, or at once if it would trap someone.
+      const go = worth || s.tick >= mem.nextAttack || aim.some(([ex, ey]) => !canEscape(ex, ey, perTile));
+      if (go && canEscape(cx, cy, perTile)) {
+        if (aim.length) mem.nextAttack = s.tick + Math.round((25 + rnd(s.tick, slot, 5) * 80) / me_.chase);
+        return { dx: 0, dy: 0, act: true };
+      }
     }
   }
 
+  if (waiting) return { ...stepToward(p, me), act: false };
+
   // 4. Walk somewhere useful, staying out of future blasts.
   const { dist, prev } = bfs(s, cx, cy, danger, perTile, true);
+  // Between attacks, roam to a spot of its own: near the action, but not on top of anyone.
+  if (mem.roam < 0 || mem.roam === me || dist[mem.roam] < 0 || s.tick > mem.roamUntil) {
+    mem.n++;
+    let best = -1, bs = -Infinity;
+    for (let i = 0; i < W * H; i++) {
+      if (dist[i] < 3) continue;
+      const sc = rnd(i, slot, mem.n) * 10 - crowd(i) - Math.abs(dist[i] - 5) * 0.4
+        - Math.min(...spots.map(([ex, ey]) => Math.abs(ex - i % W) + Math.abs(ey - ((i / W) | 0))), 20) * 0.9;
+      if (sc > bs) { bs = sc; best = i; }
+    }
+    mem.roam = best; mem.roamUntil = s.tick + 300;
+  }
+  const ready = s.tick >= mem.nextAttack && myBombs < p.maxBombs;
   let target = -1, bestScore = Infinity;
   for (let i = 0; i < W * H; i++) {
     if (dist[i] < 0) continue;
-    let score = Infinity;
-    if (s.items[i]) score = dist[i] - me_.greed;
-    else {
-      const x = i % W, y = (i / W) | 0;
-      if (p.shots > 0) {
-        // Hunting with the gun: get in a straight clear line with someone.
-        for (const e of enemies) {
-          const ex = Math.round(e.x), ey = Math.round(e.y);
-          const d = Math.abs(ex - x) + Math.abs(ey - y);
-          if ((ex === x || ey === y) && d <= 8 && d > 0 && clearLine(s, x, y, ex, ey)) score = Math.min(score, dist[i] - 2);
-          else score = Math.min(score, dist[i] + d * 0.7 + 4);
-        }
-      } else {
-        for (const [dx, dy] of D4) {
-          const ni = idx(x + dx, y + dy);
-          if (s.grid[ni] === BRICK && !s.burn[ni]) { score = Math.min(score, dist[i] + 1); }
-        }
-        for (const e of enemies) {
-          const ex = Math.round(e.x), ey = Math.round(e.y);
-          const d = Math.abs(ex - x) + Math.abs(ey - y);
-          if (d <= 2) score = Math.min(score, dist[i] + (3 + d) / me_.chase);
-        }
+    const x = i % W, y = (i / W) | 0;
+    let score = i === mem.roam ? dist[i] * 0.5 + 6 : Infinity;
+    if (s.items[i]) score = Math.min(score, dist[i] - me_.greed);
+    if (p.shots > 0) {
+      // Hunting with the gun: get in a straight clear line with someone.
+      for (const [ex, ey] of spots) {
+        const d = Math.abs(ex - x) + Math.abs(ey - y);
+        if ((ex === x || ey === y) && d <= 8 && d > 1 && clearLine(s, x, y, ex, ey)) score = Math.min(score, dist[i] - 2);
+      }
+    } else {
+      for (const [dx, dy] of D4) {
+        const ni = idx(x + dx, y + dy);
+        if (s.grid[ni] === BRICK && !s.burn[ni]) score = Math.min(score, dist[i] + 1);
+      }
+      // Attacking: line up from a couple of squares away, never on top of the other player.
+      if (ready) for (const [ex, ey] of spots) {
+        const d = Math.abs(ex - x) + Math.abs(ey - y);
+        if ((ex === x || ey === y) && d >= 2 && d <= p.range && clearLine(s, x, y, ex, ey)) score = Math.min(score, (dist[i] + 2) / me_.chase);
       }
     }
-    if (mem.wander >= 0 && s.tick < mem.until) { // wandering: head for the chosen area
-      const wx = mem.wander % W, wy = (mem.wander / W) | 0;
-      score = Math.min(score, dist[i] * 0.3 + Math.abs((i % W) - wx) + Math.abs(((i / W) | 0) - wy));
-    }
-    // a little personal randomness (changes every 2 seconds) so bots pick different targets
-    score += rnd(i, slot, (s.tick / 120) | 0) * 2.5;
+    score += crowd(i) + rnd(i, slot, (s.tick / 120) | 0) * 2.5; // personal taste, changes every 2 seconds
     if (score < bestScore) { bestScore = score; target = i; }
   }
   if (target < 0) {
