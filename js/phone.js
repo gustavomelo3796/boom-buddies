@@ -59,9 +59,9 @@ export function setupFullscreen() {
 
 // iPhone: websites cannot go full screen, so suggest "Add to Home Screen" (opens like an app, no Safari bars).
 export function setupIosTip(tip, closeBtn) {
-  if (!isIOS() || isStandalone() || localStorage.getItem('bb-ios-tip') === 'hide') return;
+  if (!isIOS() || isStandalone()) return; // shown every time the link is opened in Safari
   tip.classList.remove('hidden');
-  closeBtn.onclick = () => { tip.classList.add('hidden'); localStorage.setItem('bb-ios-tip', 'hide'); };
+  closeBtn.onclick = () => tip.classList.add('hidden');
 }
 
 addEventListener('resize', applyRotation);
