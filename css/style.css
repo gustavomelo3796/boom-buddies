@@ -84,6 +84,9 @@ body {
 
 /* game */
 #game { padding: 0; background: #000; }
+#view3d { position: absolute; inset: 0; width: 100%; height: 100%; }
+#view3d[hidden] { display: none; }
+#view { position: relative; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .touch { position: absolute; inset: 0; pointer-events: none; }
 .stick { position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: 18px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.16); border: 3px solid rgba(255,255,255,.4); pointer-events: auto; touch-action: none; }

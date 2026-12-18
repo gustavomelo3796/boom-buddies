@@ -546,14 +546,21 @@ function animOf(p, time) {
   return a;
 }
 
-function drawPlayer(ctx, p, ox, oy, t, time, isMe) {
+/** Just the character (gun, shield, arrow) with the feet at (cx, footY); the 3D board adds its own shadow and ring. */
+export function paintPlayer(ctx, p, cx, footY, t, time, isMe) {
+  drawPlayer(ctx, p.jump ? { ...p, jump: 0 } : p, cx - p.x * t - t / 2, footY - p.y * t - t * 0.88, t, time, isMe, false);
+}
+
+function drawPlayer(ctx, p, ox, oy, t, time, isMe, ground = true) {
   const cx = ox + p.x * t + t / 2;
   let footY = oy + p.y * t + t * 0.88;
   const jumpH = p.jump ? Math.sin(Math.PI * p.jump) * t * 0.9 : 0;
   // shadow + player color ring
-  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(cx, footY - t * 0.02, t * 0.32 * (1 - jumpH / t * 0.4), t * 0.11, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = SLOT_COLORS[p.slot]; ctx.lineWidth = Math.max(2, t * 0.06);
-  ctx.beginPath(); ctx.ellipse(cx, footY - t * 0.02, t * 0.34, t * 0.12, 0, 0, Math.PI * 2); ctx.stroke();
+  if (ground) {
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(cx, footY - t * 0.02, t * 0.32 * (1 - jumpH / t * 0.4), t * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = SLOT_COLORS[p.slot]; ctx.lineWidth = Math.max(2, t * 0.06);
+    ctx.beginPath(); ctx.ellipse(cx, footY - t * 0.02, t * 0.34, t * 0.12, 0, 0, Math.PI * 2); ctx.stroke();
+  }
   if (!p.alive) {
     const k = Math.min(1, p.deadT / 70);
     drawCharacter(ctx, p.char, p.outfit, cx, footY, t, p.dir, time, { dead: k });

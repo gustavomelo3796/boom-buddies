@@ -5,6 +5,7 @@ import { createRound, step, snapshot } from './game/sim.js';
 import { botInput } from './game/bot.js';
 import { CHARACTERS, SLOT_COLORS, drawCharacter, drawPortrait, pictureOutfits } from './render/characters.js';
 import { drawWorld, drawHud, drawHudSide, drawItem } from './render/draw.js';
+import { init3D, has3D, render3D, fit3D, debug3D } from './render/board3d.js';
 import { createInput, isTouch } from './input.js';
 import { viewSize, insets, applyRotation, setupFullscreen, setupIosTip } from './phone.js';
 import { setupKeyboard } from './keyboard.js';
@@ -503,7 +504,7 @@ function sendGuestInput(force) {
 }
 // Heartbeat so a lost message never leaves you walking forever.
 setInterval(() => sendGuestInput(true), 200);
-const gameCanvas = $('view');
+const gameCanvas = $('view'), canvas3D = $('view3d');
 let gctx = null, gw = 0, gh = 0;
 let phoneLayout = false, safe = { top: 0, right: 0, bottom: 0, left: 0 };
 function resizeGame() {
@@ -515,12 +516,18 @@ function resizeGame() {
   phoneLayout = isTouch() && gw / gh > 1.4 && gh < 600;
   sizeControls();
 }
+const hudTop = () => Math.round(Math.max(40, Math.min(64, gh * 0.1)));
+// Where the 3D board sits: all the height on phones (leaving room for thumbs), below the top bar elsewhere.
+function boardRect() {
+  if (phoneLayout) { const m = Math.max(104, safe.left, safe.right); return { x: m, y: 3, w: gw - m * 2, h: gh - 6 }; }
+  const top = hudTop() + 8; return { x: 8, y: top, w: gw - 16, h: gh - top - 8 };
+}
 // Fit the joystick and action button into the side columns on phones.
 function sizeControls() {
   const stick = $('stick'), knob = $('knob'), act = $('actBtn');
   if (!phoneLayout) { for (const el of [stick, knob, act]) el.removeAttribute('style'); return; }
   const t = Math.floor(Math.min(gw / C.W, (gh - 4) / C.H));
-  const col = (gw - t * C.W) / 2;
+  const col = canvas3D.hidden ? (gw - t * C.W) / 2 : fit3D(gw, gh, boardRect()).ox;
   const sL = Math.max(0, col - safe.left), sR = Math.max(0, col - safe.right);
   const ss = Math.round(Math.max(96, Math.min(160, sL - 14, gh * 0.42)));
   const as = Math.round(Math.max(84, Math.min(130, sR - 20, gh * 0.34)));
@@ -579,11 +586,18 @@ function frame(now) {
         return { ...p, x: sm.x, y: sm.y };
       }) };
     }
-    if (phoneLayout) {
+    const use3D = has3D(snap.arenaId);
+    if (canvas3D.hidden === use3D) { canvas3D.hidden = !use3D; sizeControls(); }
+    if (use3D) {
+      gctx.clearRect(0, 0, gw, gh);
+      const a = render3D(gw, gh, boardRect(), { snap, meSlot: mySlot, time, dt, effects, playing: !view.banner && snap.phase !== 'over' });
+      if (phoneLayout) drawHudSide(gctx, gw, gh, a, safe, snap, view.stars || {}, view.rtw || 2, time);
+      else drawHud(gctx, gw, hudTop(), snap, view.stars || {}, view.rtw || 2, time);
+    } else if (phoneLayout) {
       const a = drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: 4 });
       drawHudSide(gctx, gw, gh, a, safe, snap, view.stars || {}, view.rtw || 2, time);
     } else {
-      const top = Math.round(Math.max(40, Math.min(64, gh * 0.1)));
+      const top = hudTop();
       drawWorld(gctx, gw, gh, { snap, meSlot: mySlot, time, effects, topBar: top });
       drawHud(gctx, gw, top, snap, view.stars || {}, view.rtw || 2, time);
     }
@@ -609,6 +623,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+init3D(canvas3D);
 
 // Host simulation clock: fixed 60 steps per second.
 let acc = 0, lastSim = performance.now();
@@ -652,4 +667,4 @@ if (roomParam) {
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 
 // Debug handle for testing in the browser console.
-window.__bb = { input, get match() { return match; }, get view() { return view; }, get role() { return role; } };
+window.__bb = { input, debug3D, get match() { return match; }, get view() { return view; }, get role() { return role; } };
