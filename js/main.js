@@ -456,8 +456,7 @@ function pushSnap(force) {
 function handleEvents(ev, snap) {
   for (const e of ev) {
     if (e.k === 'roundwin') { sfx('win'); continue; }
-    if (e.k === 'boom') sfx('boom');
-    else sfx(e.k);
+    sfx(e.k, { mine: e.slot == null || e.slot === mySlot, n: e.n });
     if (e.k === 'wave') effects.waves.push({ side: e.side, t: 0 });
     if ((e.k === 'die' || e.k === 'pickup' || e.k === 'shield') && snap) {
       const p = snap.players.find(q => q.slot === e.slot);
