@@ -299,6 +299,8 @@ $('helpDone').onclick = () => { sfx('click'); show(lobby ? 'lobby' : 'home'); if
 // ---------- CONTROLLER SETTINGS ----------
 let controls = null;
 $('controlsBtn').classList.toggle('hidden', !isTouch());
+const hasKeys = !isTouch() || matchMedia('(pointer: fine)').matches; // computers, also those with a touch screen
+document.querySelector('.keys-home').classList.toggle('hidden', !hasKeys);
 $('controlsBtn').onclick = () => {
   sfx('click'); show('controls');
   controls ||= createControlsEditor({ root: $('controls'), layout: controlLayout, click: () => sfx('click'), done: () => { show('home'); sizeControls(); } });
@@ -659,6 +661,7 @@ function frame(now) {
       b.classList.remove('hidden');
     }
     else { b.classList.add('hidden'); b.dataset.html = ''; }
+    $('keyHint').classList.toggle('hidden', !hasKeys || snap.phase === 'over' || snap.tick > 60 * 8); // the keys, at the start of each round
     // action button look
     const me = snap.players.find(p => p.slot === mySlot);
     const gun = me && me.shots > 0;

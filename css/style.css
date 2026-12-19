@@ -376,3 +376,9 @@ html.rot .mute:not(.in-game) { right: calc(8px + var(--sr, 0px)); }
 html.compact .home-panel #turnTip { grid-column: 1 / -1; font-size: 12px; max-width: none; margin-top: 4px; }
 html.compact .home-panel .row.extra { gap: 6px; flex-wrap: nowrap; }
 html.compact .home-panel .row.extra .btn { font-size: 14px; padding: 4px 11px; white-space: nowrap; }
+
+/* ---------- computer keys ---------- */
+.keys b { display: inline-block; padding: 0 7px; border-radius: 7px; background: #fff; color: #1d4fa3; box-shadow: 0 2px 0 #9fb2d8; font-weight: 800; }
+.keys-home { margin: 10px 0 0; text-align: center; font-size: 14px; line-height: 1.8; }
+html.compact .home-panel .keys-home { grid-column: 1 / -1; font-size: 12px; margin-top: 4px; }
+#keyHint { position: absolute; left: 14px; bottom: 14px; width: 190px; padding: 8px 12px; border-radius: 14px; background: rgba(20,36,92,.85); font-size: 14px; font-weight: 600; line-height: 1.75; pointer-events: none; }

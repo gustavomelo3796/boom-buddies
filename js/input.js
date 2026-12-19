@@ -5,6 +5,10 @@ export function createInput({ stick, actBtn, onChange = () => {} }) {
   const st = { dx: 0, dy: 0, ax: 0, ay: 0, presses: 0 }; // (dx, dy): where to go. (ax, ay): second choice when that way is blocked
   const held = []; // keyboard directions, most recent last
   const KEYS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+  const BOMB = ['Space', 'Enter', 'NumpadEnter', 'KeyJ', 'KeyX'];
+  // Some keyboards (on-screen ones, some tablets) send only the letter, not which key it is.
+  const NAMES = { ' ': 'Space', w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD' };
+  const codeOf = e => e.code || NAMES[(e.key || '').toLowerCase()] || e.key;
   let touchDir = [0, 0, 0, 0];
   let enabled = false;
 
@@ -18,12 +22,14 @@ export function createInput({ stick, actBtn, onChange = () => {} }) {
     if (st.dx !== d[0] || st.dy !== d[1] || st.ax !== d[2] || st.ay !== d[3]) { [st.dx, st.dy, st.ax, st.ay] = d; onChange(); }
   }
   addEventListener('keydown', e => {
-    if (!enabled) return;
-    if (KEYS[e.code]) { if (!held.includes(e.code)) held.push(e.code); refresh(); e.preventDefault(); }
-    if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyJ' || e.code === 'KeyX') && !e.repeat) { st.presses++; onChange(); e.preventDefault(); }
+    if (!enabled || e.ctrlKey || e.metaKey || e.altKey) return; // leave the browser's own shortcuts alone
+    const c = codeOf(e);
+    if (KEYS[c]) { if (!held.includes(c)) held.push(c); refresh(); e.preventDefault(); }
+    if (BOMB.includes(c)) { if (!e.repeat) { st.presses++; onChange(); } e.preventDefault(); }
   });
   addEventListener('keyup', e => {
-    const i = held.indexOf(e.code);
+    const c = codeOf(e), i = held.indexOf(c);
+    if (enabled && BOMB.includes(c)) e.preventDefault(); // or Space would also press the last button clicked with the mouse
     if (i >= 0) { held.splice(i, 1); refresh(); }
   });
   addEventListener('blur', () => { held.length = 0; press([0, 0]); refresh(); });
