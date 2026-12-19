@@ -4,17 +4,38 @@ import { parts3D, FIGURE, TILT } from './people3d.js';
 
 export const PET_SIZE = 2; // rabbits are this much bigger than they were built (user decision: easy to see on a phone)
 
+/** A smooth tube along a few points that gets thinner: radius(0..1). */
+function taper(T, pts, radius) {
+  const path = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), N = 28, R = 18, g = new T.TubeGeometry(path, N, 1, R), p = g.attributes.position, v = new T.Vector3();
+  for (let i = 0; i <= N; i++) { const c = path.getPointAt(i / N), r = radius(i / N); for (let j = 0; j <= R; j++) { const k = i * (R + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r).add(c); p.setXYZ(k, v.x, v.y, v.z); } }
+  g.computeVertexNormals(); return g;
+}
+/** A fluffy ball: many little puffs around a middle. */
+function fluff(k, G, hex, [x, y, z], r, n = 60) {
+  k.add(G.ball, hex, [x, y, z], r * 0.95);
+  for (let i = 0; i < n; i++) { const h = 1 - (i + 0.5) / n * 2, q = Math.sqrt(1 - h * h), a = i * 2.4, o = r * (0.74 + (i % 3) * 0.03); k.add(G.blob, hex, [x + Math.cos(a) * q * o, y + h * o, z + Math.sin(a) * q * o], r * 0.34); }
+}
+
 // Outfits. h: on the head, b: on the body (added with the same tools as the rabbit itself).
-const santa = ({ G, h }) => {
-  h.add(G.ring(0.088, 0.03), '#ffffff', [0, 0.105, 0], [1, 1, 1.1], [Math.PI / 2, 0, 0]);
-  h.add(G.cone(0.098, 0.12), '#e5252f', [0.006, 0.158, 0], 1, [-0.12, 0, -0.2]).add(G.cone(0.05, 0.13), '#e5252f', [0.062, 0.196, -0.005], 1, [0, 0, -1.45]).add(G.ball, '#ffffff', [0.13, 0.186, 0.01], 0.037);
+const santa = ({ T, G, h }) => { // one soft hat that flops to the side, with a fluffy brim and ball
+  for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283; h.add(G.blob, '#ffffff', [Math.cos(a) * 0.09, 0.104, Math.sin(a) * 0.09], 0.031); }
+  h.add(taper(T, [[0, 0.1, 0], [0.002, 0.152, 0.004], [0.034, 0.194, 0.022], [0.084, 0.188, 0.055], [0.118, 0.145, 0.085]], t => 0.094 * (1 - t) ** 0.8 + 0.017), '#e5252f');
+  fluff(h, G, '#ffffff', [0.122, 0.132, 0.09], 0.037, 24);
 };
-const boxer = ({ G, b }) => { // big red gloves with white cuffs
+const boxer = ({ G, b }) => { // big red gloves with white cuffs and a golden champion belt
   b.both(G.ball, '#e8202c', [0.102, 0.098, 0.235], [0.086, 0.078, 0.09]).both(G.blob, '#e8202c', [0.042, 0.128, 0.25], 0.038).both(G.ring(0.05, 0.02, 16), '#ffffff', [0.086, 0.144, 0.162], 1, [1.1, 0, 0]).both(G.box, '#ffffff', [0.102, 0.112, 0.322], [0.064, 0.015, 0.012]);
+  b.add(G.ring(0.15, 0.014), '#e8202c', [0, 0.211, 0.045], [1, 0.95, 3.1]); // belt
+  for (const z of [0.004, 0.086]) b.add(G.ring(0.152, 0.009), '#ffc93a', [0, 0.211, z], [1, 0.95, 1]);
+  b.both(G.ball, '#ffc93a', [0.158, 0.225, 0.045], [0.02, 0.066, 0.066]).both(G.ball, '#fff0a8', [0.168, 0.225, 0.045], [0.016, 0.047, 0.047]).both(G.ball, '#e8202c', [0.178, 0.225, 0.045], [0.013, 0.026, 0.026]); // plates
 };
-const shades = ({ G, h }) => {
+const shades = ({ G, h, b }) => { // sunglasses and a pilot's leather jacket with a fluffy collar
   h.both(G.ball, '#101018', [0.06, 0.04, 0.118], [0.06, 0.044, 0.026]).add(G.box, '#101018', [0, 0.056, 0.138], [0.05, 0.015, 0.014]).both(G.box, '#101018', [0.122, 0.05, 0.055], [0.012, 0.016, 0.12]);
   h.both(G.ball, '#ffc93a', [0.06, 0.04, 0.113], [0.067, 0.051, 0.022]).both(G.box, '#bfe6ff', [0.047, 0.054, 0.143], [0.012, 0.028, 0.006], [0, 0, -0.5]);
+  const L = '#9a5426', D = '#6b3614', W = '#fff1d6';
+  b.add(G.ball, L, [0, 0.213, 0.04], [0.163, 0.152, 0.172]).add(G.ring(0.154, 0.017), D, [0, 0.211, -0.018], [1, 0.94, 1.5]); // jacket and hem
+  for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; b.add(G.blob, W, [Math.cos(a) * 0.102, 0.268 + Math.sin(a) * 0.066, 0.156 - Math.sin(a) * 0.05], 0.034); } // collar
+  b.both(G.cap(0.041, 0.034), L, [0.075, 0.124, 0.147], 1, [-0.35, 0, 0]).both(G.ring(0.036, 0.013, 14), D, [0.075, 0.092, 0.159], 1, [1.25, 0, 0]); // sleeves
+  b.both(G.ball, '#ffc93a', [0.157, 0.235, 0.045], [0.014, 0.03, 0.03]).both(G.ball, '#2f6bff', [0.166, 0.235, 0.045], [0.01, 0.018, 0.018]); // badges
 };
 const cheer = ({ G, h, b }) => { // cheerleader: aqua green top with a white stripe, pleated skirt, fluffy pom-poms, a big bow
   const P = '#12c4a6', W = '#ffffff', Y = '#ffd23a';
@@ -42,7 +63,7 @@ const flowers = ({ G, h, b }) => { // flower crown, eyelashes, pearls and a bow
     h.add(G.blob, '#39b36b', [x * 1.12, y - 0.016, z - 0.02], [0.03, 0.014, 0.014]); });
   for (const t of [-0.5, 0, 0.5]) h.both(G.box, '#2c2740', [0.083 + t * 0.018, 0.078 - Math.abs(t) * 0.012, 0.104], [0.006, 0.028, 0.006], [0, 0, -0.5 - t * 0.6]);
   for (let k = 0; k < 9; k++) { const a = (k - 4) * 0.33; b.add(G.blob, '#ffffff', [Math.sin(a) * 0.112, 0.262 - Math.cos(a) * 0.062, 0.19 + Math.cos(a) * 0.04], 0.0175); }
-  b.both(G.ball, '#ff4f9e', [0.04, 0.325, -0.275], [0.04, 0.027, 0.018], [0, 0, 0.4]).add(G.blob, '#ff8cc4', [0, 0.322, -0.285], 0.018);
+  b.both(G.ball, '#ff4f9e', [0.042, 0.352, -0.255], [0.04, 0.027, 0.018], [0, 0, 0.4]).add(G.blob, '#ff8cc4', [0, 0.35, -0.262], 0.02);
 };
 export const PETS = [
   { fur: '#9fdcff', deep: '#6fbdf0', dress: santa },
@@ -61,7 +82,7 @@ export function makePet(T, n) {
   const b = maker();
   b.add(G.ball, fur, [0, 0.21, -0.02], [0.155, 0.145, 0.215]).add(G.ball, cream, [0, 0.185, 0.045], [0.128, 0.12, 0.165]);
   for (const [x, y, z, s] of [[0, 0.23, 0.17, 0.07], [0.055, 0.25, 0.15, 0.055], [-0.055, 0.25, 0.15, 0.055]]) b.add(G.blob, cream, [x, y, z], s); // chest fluff
-  b.add(G.ball, fur, [0, 0.27, -0.235], [0.075, 0.085, 0.075]).add(G.cone(0.062, 0.15), tip, [0, 0.375, -0.265], 1, [-0.25, 0, 0]); // tail with a dark tip
+  b.add(G.ball, fur, [0, 0.27, -0.235], [0.06, 0.06, 0.06]); fluff(b, G, cream, [0, 0.275, -0.272], 0.078); // round fluffy tail
   b.both(G.cap(0.032, 0.07), fur, [0.075, 0.1, 0.15], 1, [-0.35, 0, 0]).both(G.ball, cream, [0.075, 0.05, 0.175], [0.036, 0.028, 0.045]); // front paws
   // head: big cheeks, ears that stick out sideways so the rider stays in view
   head.position.set(0, 0.34, 0.2); body.add(head);
@@ -71,7 +92,7 @@ export function makePet(T, n) {
   h.both(G.ball, '#ffffff', [0.056, 0.04, 0.096], [0.036, 0.045, 0.028]).both(G.ball, dark, [0.053, 0.038, 0.113], [0.023, 0.034, 0.018]).both(G.blob, '#ffffff', [0.047, 0.055, 0.129], 0.009);
   h.both(G.blob, '#ff9d9d', [0.098, -0.02, 0.072], [0.026, 0.018, 0.02]);
   for (const x of [-0.03, 0, 0.03]) h.add(G.cone(0.022, 0.07), deep, [x, 0.125 - Math.abs(x) * 0.4, 0.02], 1, [0.2, 0, -x * 12]); // tuft
-  dress({ G, h, b });
+  dress({ T, G, h, b });
   mesh(b, body); mesh(h, head);
   const ears = [-1, 1].map(s => {
     const g = new T.Group(), k = maker(); g.position.set(s * 0.07, 0.08, -0.02);
@@ -80,7 +101,8 @@ export function makePet(T, n) {
   });
   const legs = [-1, 1].map(s => {
     const g = new T.Group(), k = maker(); g.position.set(s * 0.13, 0.2, -0.1);
-    k.add(G.ball, deep, [0, -0.04, 0.005], [0.068, 0.105, 0.105]).add(G.ball, cream, [s * 0.01, -0.168, 0.065], [0.05, 0.032, 0.115]);
+    k.add(G.ball, deep, [0, -0.04, 0.005], [0.068, 0.105, 0.105]).add(G.ball, deep, [s * 0.006, -0.125, 0.012], [0.047, 0.055, 0.07]); // thigh and ankle
+    k.add(G.ball, cream, [s * 0.01, -0.158, 0.055], [0.053, 0.041, 0.105]); for (const x of [-0.03, 0, 0.03]) k.add(G.blob, cream, [s * 0.01 + x, -0.158, 0.145 - Math.abs(x) * 0.5], [0.021, 0.027, 0.026]); // foot with toes
     mesh(k, g); body.add(g); return g;
   });
   root.scale.setScalar(FIGURE * PET_SIZE);
