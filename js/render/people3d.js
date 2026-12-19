@@ -341,7 +341,7 @@ export function posePerson(f, p, time, cheer, ride = null) {
   }
   const sit = ride != null && p.alive;
   if (sit) { // legs around the animal, body still
-    for (const q of L) { q.a = -1.15; q.k = 1.25; } up = 0.12 + ride; twist = 0; roll = 0; sy = sxz = 1; lean = cheer ? 0 : 0.1 * m;
+    for (const q of L) { q.a = -0.8; q.k = 1.1; } up = 0.56 + ride / 0.9; twist = 0; roll = 0; sy = sxz = 1; lean = cheer ? 0 : 0.1 * m;
     if (!cheer && !gun) for (const q of A) { q.x = -0.75 - ride; q.z = 0.1; }
   }
   if (!p.alive) { // knocked up in the air, then flat on the back, then gone
@@ -350,7 +350,7 @@ export function posePerson(f, p, time, cheer, ride = null) {
   }
   f.yaw.rotation.y = a.yaw + spin; f.body.position.set(0, up + fall * 0.1, 0); f.body.rotation.set(-fall * 1.35, 0, roll); f.body.scale.set(sxz, sy, sxz);
   f.chest.rotation.set(lean, twist, 0); f.chest.position.set(0, HIP - HIP * Math.cos(lean), -HIP * Math.sin(lean)); f.head.rotation.set(nod - lean * 0.75 + br * 0.015, -twist * 0.8 + head, -roll * 0.6);
-  for (let n = 0; n < 2; n++) { const s = n ? 1 : -1; f.legs[n].rotation.set(L[n].a, 0, sit ? s * 0.5 : skate ? s * 0.5 : 0); f.knees[n].rotation.x = L[n].k; f.arms[n].rotation.set(A[n].x, 0, s * A[n].z); }
+  for (let n = 0; n < 2; n++) { const s = n ? 1 : -1; f.legs[n].rotation.set(L[n].a, 0, sit ? s * 1.05 : skate ? s * 0.5 : 0); f.knees[n].rotation.x = L[n].k; f.arms[n].rotation.set(A[n].x, 0, s * A[n].z); }
   f.gun.visible = gun && p.alive;
   if (time > f.blink + 0.13) f.blink = time + 1.6 + Math.random() * 3;
   const shut = !p.alive || (time >= f.blink && time < f.blink + 0.13), tx = shut ? f.shut : f.open; if (f.mats[1].map !== tx) f.mats[1].map = tx;

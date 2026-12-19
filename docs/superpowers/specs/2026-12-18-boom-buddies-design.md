@@ -52,7 +52,7 @@ A 4-player online party game for the user's family (user, wife, family) to play 
 - **Bot levels** (user decision): Normal (default), Hard, Extreme (the original full-strength bot). Picked by the host in the room.
 - **Phone camera** (user decision): never zooms: the whole arena stays in view, as big as the screen height allows. Player cards in the side columns.
 - **Ice** shows moving light, glints and a snowy edge; players slide in a surfing pose with ice chips (user decision).
-- **Controller Settings** (user decision): on phones the joystick and bomb button can be placed and sized anywhere from the home screen; they are locked during a game.
+- **Controller Settings** (user decision): on phones the arrow pad and bomb button can be placed and sized anywhere from the home screen; they are locked during a game.
 - Round: 2:00 timer (user decision), then the DEATHMATCH starts at once: blocks drop in a spiral from the edges inward (~26 s to fill the arena) until one player is left or the arena is full; being hit kills.
 - Death: hit by a blast = out for the round, becomes spectator. Last one alive wins the round; if everyone dies at once, draw.
 - Match: best of 3 (host can pick 3 or 5). Round wins shown as stars next to each player.
@@ -73,7 +73,7 @@ Mechanic tiles are placed in fixed spots per arena so they're learnable; bricks 
 1. **Home**: title, Create Room, Join Room, name field.
 2. **Lobby (Game Settings)**: room code big on screen + share/copy link (link contains the code); seat list P1–P4; host controls: Fill with bots (on/off), Rounds (3/5), Arena (each of the 6 or Random), Start.
 3. **Character select**: 8 character heads across the top, big preview, 8 outfit tiles. Each player picks their own; duplicates allowed (outfits distinguish). Ready button.
-4. **Match**: arena center, players' portraits + stars on the sides, timer top. Phone: virtual joystick left, bomb button right, landscape required (rotate prompt). PC: arrows/WASD + Space.
+4. **Match**: arena center, players' portraits + stars on the sides, timer top. Phone: arrow pad left (user decision: no joystick, the game has no diagonals), bomb button right, landscape required (rotate prompt). PC: arrows/WASD + Space.
 5. **Results**: round winner, then match winner; Play Again (back to lobby with same room).
 
 ## Characters (8, original cartoon humans, each with 8 outfit variants)

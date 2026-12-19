@@ -99,7 +99,7 @@ function maybeKick(s, p, tx, ty, dx, dy) {
 /** Squares per tick. Riding an animal is faster than any speed upgrade. */
 export const speedOf = p => C.BASE_SPEED + (p.pet != null ? C.PET_SPEED_LVL : p.speed) * C.SPEED_STEP;
 
-/** One tick of walking. (inDx, inDy) is the way to go; (ax, ay) is used when that way is blocked (a second key held, or a slanted joystick). */
+/** One tick of walking. (inDx, inDy) is the way to go; (ax, ay) is used when that way is blocked (a second key held). */
 export function movePlayer(s, p, inDx, inDy, ax = 0, ay = 0) {
   const speed = speedOf(p);
   const here = idx(Math.round(p.x), Math.round(p.y));

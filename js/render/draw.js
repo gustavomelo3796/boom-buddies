@@ -178,7 +178,7 @@ function drawBush(ctx, x, y, t, alpha) {
 // ---------- items ----------
 export function drawItem(ctx, type, cx, cy, s, time = 0) {
   const bob = Math.sin(time * 4) * s * 0.03;
-  if (type.startsWith('pet')) { drawItemIcon(ctx, type, cx - s * 0.43, cy + bob - s * 0.43, s * 0.86); return; }
+  if (type.startsWith('pet')) { drawItemIcon(ctx, type, cx - s * 0.8, cy + bob - s * 0.95, s * 1.6); return; }
   const ipic = art('shared/item-' + type);
   if (ipic) { const w = s * 0.86, h = w * ipic.h / ipic.w; ctx.drawImage(ipic.c, cx - w / 2, cy + bob - h / 2, w, h); return; }
   ctx.save(); ctx.translate(cx, cy + bob);
@@ -558,6 +558,7 @@ export function paintPlayer(ctx, p, cx, footY, t, time, isMe) {
 
 const PET_FUR = ['#9fdcff', '#41404f', '#2f6bff', '#ff9ccb', '#ffd84d'];
 function drawPet(ctx, p, cx, y, t) { // simple flat animal for devices without 3D
+  t *= 1.7;
   const v = DIR_V[p.dir] || [0, 1], hx = cx + v[0] * t * 0.26, hy = y - t * 0.34 + v[1] * t * 0.05;
   const el = (x, yy, a, b, c, r = 0) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, yy, a * t, b * t, r, 0, 7); ctx.fill(); };
   for (const s of [-1, 1]) { el(hx + s * t * 0.2, hy - t * 0.12, 0.055, 0.19, PET_FUR[p.pet], s * 1); el(cx + s * t * 0.17, y - t * 0.04, 0.12, 0.05, '#fff6e6'); }
@@ -601,7 +602,7 @@ function drawPlayer(ctx, p, ox, oy, t, time, isMe, ground = true) {
     }
   }
   const an = animOf(p, time);
-  if (p.pet != null) { drawPet(ctx, p, cx, footY - jumpH, t); footY -= t * 0.26; }
+  if (p.pet != null) { drawPet(ctx, p, cx, footY - jumpH, t); footY -= t * 0.5; }
   const holdGun = p.shots > 0 || (p.act && p.act[0] === 'shot');
   if (holdGun && p.dir === 'up') drawGun(ctx, p, cx, footY - jumpH, t);
   drawCharacter(ctx, p.char, p.outfit, cx, footY - jumpH, t * PLAYER_SIZE, p.dir, time, { moving: p.moving, speed: p.speed, act: p.act, walkDist: an.dist / PLAYER_SIZE, moveK: an.move, turn: an.turnT });

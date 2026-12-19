@@ -2,10 +2,12 @@
 import { merge } from './kit3d.js';
 import { parts3D, FIGURE, TILT } from './people3d.js';
 
+export const PET_SIZE = 2; // rabbits are this much bigger than they were built (user decision: easy to see on a phone)
+
 // Outfits. h: on the head, b: on the body (added with the same tools as the rabbit itself).
 const santa = ({ G, h }) => {
   h.add(G.ring(0.088, 0.03), '#ffffff', [0, 0.105, 0], [1, 1, 1.1], [Math.PI / 2, 0, 0]);
-  h.add(G.cone(0.098, 0.17), '#e5252f', [0, 0.185, 0], 1, [-0.12, 0, -0.12]).add(G.cone(0.055, 0.15), '#e5252f', [0.055, 0.262, -0.012], 1, [0, 0, -1.15]).add(G.ball, '#ffffff', [0.132, 0.262, 0], 0.04);
+  h.add(G.cone(0.098, 0.12), '#e5252f', [0.006, 0.158, 0], 1, [-0.12, 0, -0.2]).add(G.cone(0.05, 0.13), '#e5252f', [0.062, 0.196, -0.005], 1, [0, 0, -1.45]).add(G.ball, '#ffffff', [0.13, 0.186, 0.01], 0.037);
 };
 const boxer = ({ G, b }) => { // big red gloves with white cuffs
   b.both(G.ball, '#e8202c', [0.088, 0.085, 0.225], [0.066, 0.06, 0.07]).both(G.blob, '#e8202c', [0.045, 0.105, 0.235], 0.03).both(G.ring(0.04, 0.016, 16), '#ffffff', [0.08, 0.125, 0.165], 1, [1.1, 0, 0]).both(G.box, '#ffffff', [0.088, 0.1, 0.291], [0.05, 0.012, 0.01]);
@@ -62,24 +64,24 @@ export function makePet(T, n) {
   const ears = [-1, 1].map(s => {
     const g = new T.Group(), k = maker(); g.position.set(s * 0.07, 0.08, -0.02);
     k.add(G.ball, fur, [0, 0.15, 0], [0.052, 0.165, 0.026]).add(G.ball, peach, [0, 0.135, 0.017], [0.029, 0.115, 0.014]).add(G.ball, tip, [0, 0.272, 0], [0.041, 0.06, 0.0245]);
-    mesh(k, g); head.add(g); return g;
+    mesh(k, g); g.scale.setScalar(0.74); head.add(g); return g;
   });
   const legs = [-1, 1].map(s => {
     const g = new T.Group(), k = maker(); g.position.set(s * 0.13, 0.2, -0.1);
     k.add(G.ball, deep, [0, -0.04, 0.005], [0.068, 0.105, 0.105]).add(G.ball, cream, [s * 0.01, -0.168, 0.065], [0.05, 0.032, 0.115]);
     mesh(k, g); body.add(g); return g;
   });
-  root.scale.setScalar(FIGURE);
+  root.scale.setScalar(FIGURE * PET_SIZE);
   return { root, yaw, body, head, ears, legs, mat, n, dispose() { root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); mat.dispose(); } };
 }
 
 /** How high the animal (and its rider) is in this moment's hop. dist: squares covered, move: 0 standing .. 1 running. */
-export const hopOf = (dist, move) => Math.abs(Math.sin(dist * Math.PI / 1.5)) * 0.13 * move;
+export const hopOf = (dist, move) => Math.abs(Math.sin(dist * Math.PI / 1.5)) * 0.17 * move;
 
 /** yaw: where it looks. lost: 0..1 when it has just been hit and tumbles away. */
 export function posePet(f, { yaw, dist, move, time, lost = 0, slide = null }) {
   const ph = Math.sin(dist * Math.PI / 1.5), air = Math.abs(ph) * move, idle = 1 - move, br = Math.sin(time * 3.2);
-  f.yaw.rotation.y = yaw + lost * 7; f.body.position.y = hopOf(dist, move) + Math.sin(Math.PI * Math.min(1, lost * 1.4)) * 0.5;
+  f.yaw.rotation.y = yaw + lost * 7; f.body.position.y = (hopOf(dist, move) + Math.sin(Math.PI * Math.min(1, lost * 1.4)) * 0.6) / PET_SIZE;
   f.body.rotation.set(-Math.cos(dist * Math.PI * 2 / 1.5) * 0.13 * move - lost * 1.2, 0, 0); f.body.scale.set(1, 1 + br * 0.02 * idle, 1);
   f.head.rotation.x = 0.08 * air + br * 0.03 * idle;
   f.ears.forEach((e, k) => { const s = k ? -1 : 1; e.rotation.set(-0.15 - 0.25 * move, 0, s * (0.95 + air * 0.35 + (idle && Math.sin(time * 1.7 + k * 2) > 0.95 ? 0.2 : 0))); });
@@ -88,5 +90,5 @@ export function posePet(f, { yaw, dist, move, time, lost = 0, slide = null }) {
     f.body.rotation.set(-0.12, 0, Math.sin(time * 13) * 0.1); for (const l of f.legs) l.rotation.x = -0.75; f.ears.forEach((e, k) => { e.rotation.z += (k ? -1 : 1) * (0.3 + Math.sin(time * 17 + k) * 0.15); });
   } else for (const l of f.legs) l.rotation.z = 0;
   f.mat.emissive.setScalar(lost > 0 && lost < 0.25 ? 0.8 : 0);
-  f.root.scale.setScalar(FIGURE * (lost > 0.55 ? Math.max(0.01, 1 - (lost - 0.55) / 0.45) : 1));
+  f.root.scale.setScalar(FIGURE * PET_SIZE * (lost > 0.55 ? Math.max(0.01, 1 - (lost - 0.55) / 0.45) : 1));
 }

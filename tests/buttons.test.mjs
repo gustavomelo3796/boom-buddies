@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 // controls.js only needs toApp from phone.js, which wants a browser
 register('data:text/javascript,' + encodeURIComponent("export async function resolve(s,c,n){return s==='./phone.js'?{url:'data:text/javascript,export const toApp=(x,y)=>[x,y]',shortCircuit:true}:n(s,c)}"));
-const { toPixels, toParts, problem, loadControls, saveControls } = await import('../js/controls.js');
+const { arrowAt, toPixels, toParts, problem, loadControls, saveControls } = await import('../js/controls.js');
 const safe = { top: 0, right: 20, bottom: 10, left: 50 };
 
 test('saved button places come back the same, and stay on any screen', () => {
@@ -20,6 +20,13 @@ test('places that overlap, or cover the leave and sound buttons, are refused', (
   assert.equal(problem({ stick: { x: 200, y: 300, s: 140 }, act }, 844, 390), '');
   assert.match(problem({ stick: { x: 680, y: 300, s: 140 }, act }, 844, 390), /apart/);
   assert.match(problem({ stick: { x: 430, y: 310, s: 140 }, act }, 844, 390), /sound/);
+});
+
+test('the arrow pad only ever gives one of four directions', () => {
+  for (let a = 0; a < 360; a++) { const [x, y] = arrowAt(Math.cos(a / 57.3) * 60, Math.sin(a / 57.3) * 60, 70); assert.equal(Math.abs(x) + Math.abs(y), 1); }
+  assert.deepEqual(arrowAt(0, -50, 70), [0, -1]); assert.deepEqual(arrowAt(-50, 8, 70), [-1, 0]);
+  assert.deepEqual(arrowAt(2, 2, 70), [0, 0]); assert.deepEqual(arrowAt(2, 2, 70, [1, 0]), [1, 0]); // the middle
+  assert.deepEqual(arrowAt(40, 44, 70, [1, 0]), [1, 0]); assert.deepEqual(arrowAt(30, 50, 70, [1, 0]), [0, 1]); // no flicker, but turns
 });
 
 test('broken saved places are ignored', () => {

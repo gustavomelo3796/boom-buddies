@@ -530,7 +530,7 @@ $('homeBtn').onclick = () => leaveToHome();
 $('quitBtn').onclick = () => { if (confirm(role === 'host' ? 'Leave? This ends the match for everyone.' : 'Leave the match?')) leaveToHome(); };
 
 // ---------- GAME VIEW ----------
-const input = createInput({ stick: $('stick'), knob: $('knob'), actBtn: $('actBtn'), onChange: () => sendGuestInput(true) });
+const input = createInput({ stick: $('stick'), actBtn: $('actBtn'), onChange: () => sendGuestInput(true) });
 let inputNo = 0, lastSent = '', guestPress = 0;
 function sendGuestInput(force) {
   if (role !== 'guest' || !net || current !== 'game') return;
@@ -559,15 +559,15 @@ function boardRect() {
   if (phoneLayout) { const m = Math.max(104, safe.left, safe.right); return { x: m, y: -10, w: gw - m * 2, h: gh + 24 }; } // a little of the outer wall may go off the screen, so the squares get bigger
   const top = hudTop() + 8; return { x: 8, y: top, w: gw - 16, h: gh - top - 8 };
 }
-// The screen, the arena on it, and the usual places of the joystick and the action button: in the side columns on phones.
+// The screen, the arena on it, and the usual places of the arrows and the action button: in the side columns on phones.
 function controlLayout() {
   let t = Math.floor(Math.min(gw / C.W, (gh - 4) / C.H)), x = (gw - t * C.W) / 2, y = 3, h = gh - 6;
   if (is3D()) { const r = boardRect(), f = fit3D(gw, gh, r); t = f.t; x = f.ox; y = f.oy; h = Math.min(r.h, t * C.H); }
   const small = document.documentElement.classList.contains('compact');
-  let ss = small ? 130 : 150, as = small ? 104 : 120, sx = safe.left + 18 + ss / 2, ax = safe.right + 22 + as / 2;
+  let ss = small ? 138 : 160, as = small ? 104 : 120, sx = safe.left + 18 + ss / 2, ax = safe.right + 22 + as / 2;
   if (phoneLayout) {
     const sL = Math.max(0, x - safe.left), sR = Math.max(0, x - safe.right);
-    ss = Math.round(Math.max(116, Math.min(160, sL - 14, gh * 0.42))); as = Math.round(Math.max(102, Math.min(130, sR - 20, gh * 0.34)));
+    ss = Math.round(Math.max(138, Math.min(172, sL - 10, gh * 0.46))); as = Math.round(Math.max(102, Math.min(130, sR - 20, gh * 0.34)));
     sx = safe.left + Math.max(sL, ss + 8) / 2; ax = safe.right + Math.max(sR, as + 8) / 2;
   }
   const usual = { stick: { s: ss, x: Math.round(sx), y: Math.round(gh - Math.max(10, safe.bottom + 10) - ss / 2) }, act: { s: as, x: Math.round(gw - ax), y: Math.round(gh - Math.max(16, safe.bottom + 16) - as / 2) } };
@@ -577,7 +577,7 @@ function controlLayout() {
 function sizeControls() {
   if (!isTouch()) return;
   const L = controlLayout(), mine = loadControls();
-  placeControls({ stick: $('stick'), knob: $('knob'), act: $('actBtn') }, mine ? toPixels(mine, gw, gh, safe) : L.usual, [L.board.x, L.board.x + L.board.t * C.W]);
+  placeControls({ stick: $('stick'), act: $('actBtn') }, mine ? toPixels(mine, gw, gh, safe) : L.usual, [L.board.x, L.board.x + L.board.t * C.W]);
 }
 addEventListener('resize', () => { resizeGame(); updateRotate(); if (current === 'controls') controls.draw(); });
 addEventListener('orientationchange', () => setTimeout(() => { resizeGame(); updateRotate(); }, 200));

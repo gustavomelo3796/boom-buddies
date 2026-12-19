@@ -1,8 +1,20 @@
-// Where the joystick and the bomb button sit on a phone. Everyone can place them where their thumbs are (Controller Settings).
+// Where the arrows ('stick') and the bomb button ('act') sit on a phone. Everyone can place them where their thumbs are (Controller Settings).
 import { toApp } from './phone.js';
 
 const KEY = 'bb-controls', SIZE = { stick: [0.2, 0.62], act: [0.16, 0.56] }; // smallest and biggest, as a part of the screen's height
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/** The arrow a thumb is on. (x, y): from the middle of the pad, r: half the pad, was: the arrow so far. Never diagonal. */
+export function arrowAt(x, y, r, was = [0, 0]) {
+  const X = Math.abs(x), Y = Math.abs(y);
+  if (Math.hypot(X, Y) < r * 0.16) return was; // the very middle: no arrow there, so sliding across it changes nothing
+  return X * (was[0] ? 1.2 : 1) > Y * (was[1] ? 1.2 : 1) ? [Math.sign(x), 0] : [0, Math.sign(y)]; // a little slack, so a thumb between two arrows doesn't flicker
+}
+/** Draws the arrow pad. The pressed arrow lights up through data-dir on the pad. */
+export function paintPad(el) {
+  const arm = (d, a) => `<g class="arm ${d}" transform="rotate(${a} 50 50)"><path class="lit" d="M33 33V14Q33 3 44 3H56Q67 3 67 14V33L50 50Z"/><path class="tri" d="M50 12 61 28H39Z"/></g>`;
+  el.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><path class="cross" d="M33 14Q33 3 44 3H56Q67 3 67 14V33H86Q97 33 97 44V56Q97 67 86 67H67V86Q67 97 56 97H44Q33 97 33 86V67H14Q3 67 3 56V44Q3 33 14 33H33Z"/>${arm('up', 0)}${arm('right', 90)}${arm('down', 180)}${arm('left', 270)}</svg>`;
+}
 
 export function loadControls() {
   try {
@@ -25,7 +37,7 @@ export const toParts = (p, w, h) => Object.fromEntries(['stick', 'act'].map(k =>
 
 /** '' when the place is fine, otherwise what is wrong. (w, h): screen. The Leave and Sound buttons sit at the bottom in the middle. */
 export function problem(p, w, h) {
-  if (Math.hypot(p.stick.x - p.act.x, p.stick.y - p.act.y) < (p.stick.s + p.act.s) / 2 + 6) return 'Keep the joystick and the bomb button apart.';
+  if (Math.hypot(p.stick.x - p.act.x, p.stick.y - p.act.y) < (p.stick.s + p.act.s) / 2 + 6) return 'Keep the arrows and the bomb button apart.';
   for (const k of ['stick', 'act']) {
     const c = p[k], dx = c.x - clamp(c.x, w / 2 - 20, w / 2 + 60), dy = c.y - clamp(c.y, h - 44, h);
     if (Math.hypot(dx, dy) < c.s / 2) return 'Leave room for the ✕ and sound buttons at the bottom.';
@@ -34,20 +46,19 @@ export function problem(p, w, h) {
 }
 
 /** Puts the two buttons on the screen. board: [left, right] edges of the arena; a button over it becomes see-through. */
-export function placeControls({ stick, knob, act }, p, board) {
+export function placeControls({ stick, act }, p, board) {
   for (const [el, c] of [[stick, p.stick], [act, p.act]]) {
     Object.assign(el.style, { width: c.s + 'px', height: c.s + 'px', left: Math.round(c.x - c.s / 2) + 'px', top: Math.round(c.y - c.s / 2) + 'px', right: 'auto', bottom: 'auto' });
     const over = Math.min(c.x + c.s / 2, board[1]) - Math.max(c.x - c.s / 2, board[0]);
     el.classList.toggle('over', over > c.s * 0.2);
   }
-  const ks = Math.round(p.stick.s * 0.44);
-  Object.assign(knob.style, { width: ks + 'px', height: ks + 'px', margin: `${-ks / 2}px 0 0 ${-ks / 2}px` });
   act.style.fontSize = Math.round(p.act.s * 0.42) + 'px';
 }
 
 /** The settings screen. layout(): { w, h, safe, usual (pixels), board: {x, y, t} }. done(): leave the screen. */
 export function createControlsEditor({ root, layout, done, click }) {
-  const $ = q => root.querySelector(q), el = { stick: $('.stick'), knob: $('.knob'), act: $('.act') }, pad = $('.pad'), board = $('.mock');
+  const $ = q => root.querySelector(q), el = { stick: $('.stick'), act: $('.act') }, pad = $('.pad'), board = $('.mock');
+  paintPad(el.stick);
   let parts = null, L = null, drag = null; // parts null: the usual places
   const now = () => parts ? toPixels(parts, L.w, L.h, L.safe) : L.usual;
   function draw() {

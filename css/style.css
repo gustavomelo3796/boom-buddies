@@ -89,8 +89,12 @@ body {
 #view { position: relative; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .touch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
-.stick { position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: 18px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.16); border: 3px solid rgba(255,255,255,.4); pointer-events: auto; touch-action: none; }
-.knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: rgba(255,255,255,.7); box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+.stick { position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: 18px; width: 160px; height: 160px; border-radius: 24%; pointer-events: auto; touch-action: none; }
+.stick svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 0 rgba(12,24,66,.45)); pointer-events: none; }
+.stick .cross { fill: rgba(36,58,130,.78); stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+.stick .lit { fill: transparent; }
+.stick .tri { fill: #fff; stroke: #fff; stroke-width: 4; stroke-linejoin: round; }
+.stick[data-dir=up] .up .lit, .stick[data-dir=down] .down .lit, .stick[data-dir=left] .left .lit, .stick[data-dir=right] .right .lit { fill: #ff9a2e; }
 .act { position: absolute; right: calc(22px + env(safe-area-inset-right)); bottom: 26px; width: 120px; height: 120px; border-radius: 50%; border: 4px solid #fff; background: radial-gradient(circle at 35% 30%, #ffb347, #f2711c); box-shadow: 0 6px 0 #b84f0d; pointer-events: auto; font-size: 50px; touch-action: none; color: #fff; }
 .act.gun { background: radial-gradient(circle at 35% 30%, #ff8fb8, #e0306e); box-shadow: 0 6px 0 #9a1d4a; }
 .act small { position: absolute; right: 8px; top: 4px; font-size: 22px; font-weight: 800; }
@@ -342,7 +346,7 @@ html.narrow .demo { flex: none; }
 html.narrow .help-items, html.narrow .help-basics { grid-template-columns: 1fr; }
 
 /* ---------- controller settings ---------- */
-.stick.over { background: rgba(255,255,255,.12); }
+.stick.over { opacity: .8; }
 .act.over { opacity: .72; }
 #controls { background: #17306e; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 #controls .mock { position: absolute; border-radius: 10px; background: conic-gradient(#8fce5c 25%, #82c250 0 50%, #8fce5c 0 75%, #82c250 0); opacity: .8; }

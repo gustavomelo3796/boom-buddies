@@ -59,7 +59,7 @@ const perThree = Math.round(1 / ITEM_CHANCE);
 const clock = t => `${Math.floor(secs(t) / 60)}:${String(secs(t) % 60).padStart(2, '0')}`;
 
 const BASICS = [
-  ['🕹️', 'Move', 'Phone: the joystick, or anywhere near it. You can move and resize it under Controller on the first screen. Computer: arrow keys or W A S D.'],
+  ['🎮', 'Move', 'Phone: press an arrow, or slide your thumb from one to another. You can move and resize them under Controller on the first screen. Computer: arrow keys or W A S D.'],
   ['💣', 'Drop a bomb', 'Phone: the big round button. Computer: Space. It blows up after 2.5 seconds, in a cross shape.'],
   ['📦', 'Break bricks', `About 1 of every ${perThree} bricks hides a power-up. Fire burns power-ups lying on the floor, so be careful!`],
   ['🏆', 'Win', 'Be the last one standing to win the round. The first to win 2 rounds (or 3 in “Best of 5”) wins the match.'],

@@ -328,10 +328,10 @@ function petShine(g) {
   const stars = [0, 1, 2, 3].map(() => { const s = new T.Sprite(new T.SpriteMaterial({ map: S.star, transparent: true, depthTest: false, depthWrite: false })); s.renderOrder = 7; g.add(s); return s; });
   return { rays, stars };
 }
-const STAR_AT = [[-0.38, 0.5, 0], [0.4, 0.34, 0.05], [0.26, 0.72, -0.1], [-0.3, 0.16, 0.2]];
+const STAR_AT = [[-0.6, 0.8, 0], [0.62, 0.5, 0.05], [0.42, 1.2, -0.1], [-0.5, 0.2, 0.2]];
 function moveShine({ rays, stars }, time, i) {
-  rays.rotation.y = time * 0.5; rays.scale.setScalar(1.45 + Math.sin(time * 2.6 + i) * 0.12);
-  stars.forEach((s, k) => { const t = (time * 0.75 + k * 0.27 + i * 0.1) % 1, q = Math.max(0, Math.sin(t * Math.PI * 2)); s.position.set(...STAR_AT[k]); s.scale.setScalar(0.001 + 0.34 * q); s.material.rotation = t; });
+  rays.rotation.y = time * 0.5; rays.scale.setScalar(1.9 + Math.sin(time * 2.6 + i) * 0.12);
+  stars.forEach((s, k) => { const t = (time * 0.75 + k * 0.27 + i * 0.1) % 1, q = Math.max(0, Math.sin(t * Math.PI * 2)); s.position.set(...STAR_AT[k]); s.scale.setScalar(0.001 + 0.42 * q); s.material.rotation = t; });
 }
 
 function updateItems(snap, time) {
@@ -407,8 +407,8 @@ function updatePlayers(snap, view) {
       posePerson(f, p, time, snap.phase === 'over' && snap.winner === k, hop);
       f.root.position.set(p.x, lift, p.y + 0.2);
       m.ring.position.set(p.x, 0.025, p.y + 0.16); m.ring.visible = p.alive; m.blob.position.set(p.x, 0.02, p.y + 0.16); m.blob.visible = p.alive && quality === 0;
-      m.bubble.visible = p.alive && shieldShown(p); m.bubble.position.set(p.x, lift + 0.5, p.y - 0.08);
-      m.arrow.visible = p.alive && k === meSlot; m.arrow.position.set(p.x, lift + (hop == null ? 1.32 : 1.46) + Math.sin(time * 6) * 0.04, p.y - 0.55);
+      m.bubble.visible = p.alive && shieldShown(p); m.bubble.position.set(p.x, lift + (hop == null ? 0.5 : 0.72), p.y - (hop == null ? 0.08 : 0.2)); m.bubble.scale.setScalar(hop == null ? 1 : 1.45);
+      m.arrow.visible = p.alive && k === meSlot; m.arrow.position.set(p.x, lift + (hop == null ? 1.32 : 1.85) + Math.sin(time * 6) * 0.04, p.y - 0.55);
       if (p.slide && p.alive && time - (m.dust || 0) > 0.045) { // ice chips fly up behind someone sliding
         m.dust = time; const [sx, sz] = p.slide;
         for (const q of [-1, 1]) B.bits.push({ x: p.x - sx * 0.22 + sz * q * 0.16, y: 0.08, z: p.y + 0.16 - sz * 0.22 + sx * q * 0.16, vx: -sx * 0.7 + sz * q * (0.6 + Math.random()), vy: 1.1 + Math.random() * 1.1, vz: -sz * 0.7 + sx * q * (0.6 + Math.random()), s: 0.05 + Math.random() * 0.05, c: Math.random() < 0.5 ? '#ffffff' : '#a9e6ff', t0: time });
