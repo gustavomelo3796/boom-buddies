@@ -10,14 +10,14 @@ const santa = ({ G, h }) => {
   h.add(G.cone(0.098, 0.12), '#e5252f', [0.006, 0.158, 0], 1, [-0.12, 0, -0.2]).add(G.cone(0.05, 0.13), '#e5252f', [0.062, 0.196, -0.005], 1, [0, 0, -1.45]).add(G.ball, '#ffffff', [0.13, 0.186, 0.01], 0.037);
 };
 const boxer = ({ G, b }) => { // big red gloves with white cuffs
-  b.both(G.ball, '#e8202c', [0.088, 0.085, 0.225], [0.066, 0.06, 0.07]).both(G.blob, '#e8202c', [0.045, 0.105, 0.235], 0.03).both(G.ring(0.04, 0.016, 16), '#ffffff', [0.08, 0.125, 0.165], 1, [1.1, 0, 0]).both(G.box, '#ffffff', [0.088, 0.1, 0.291], [0.05, 0.012, 0.01]);
+  b.both(G.ball, '#e8202c', [0.102, 0.098, 0.235], [0.086, 0.078, 0.09]).both(G.blob, '#e8202c', [0.042, 0.128, 0.25], 0.038).both(G.ring(0.05, 0.02, 16), '#ffffff', [0.086, 0.144, 0.162], 1, [1.1, 0, 0]).both(G.box, '#ffffff', [0.102, 0.112, 0.322], [0.064, 0.015, 0.012]);
 };
 const shades = ({ G, h }) => {
   h.both(G.ball, '#101018', [0.06, 0.04, 0.118], [0.06, 0.044, 0.026]).add(G.box, '#101018', [0, 0.056, 0.138], [0.05, 0.015, 0.014]).both(G.box, '#101018', [0.122, 0.05, 0.055], [0.012, 0.016, 0.12]);
   h.both(G.ball, '#ffc93a', [0.06, 0.04, 0.113], [0.067, 0.051, 0.022]).both(G.box, '#bfe6ff', [0.047, 0.054, 0.143], [0.012, 0.028, 0.006], [0, 0, -0.5]);
 };
-const cheer = ({ G, h, b }) => { // cheerleader: purple top with a white stripe, pleated skirt, fluffy pom-poms, a big bow
-  const P = '#7a1fd0', W = '#ffffff', Y = '#ffd23a';
+const cheer = ({ G, h, b }) => { // cheerleader: aqua green top with a white stripe, pleated skirt, fluffy pom-poms, a big bow
+  const P = '#12c4a6', W = '#ffffff', Y = '#ffd23a';
   b.add(G.ball, P, [0, 0.213, 0.045], [0.153, 0.142, 0.175]); // top
   for (let k = 0; k < 18; k++) { // skirt: pleats all around the waist, opening towards the back
     const a = k / 18 * 6.283, x = Math.cos(a), y = Math.sin(a);
@@ -27,12 +27,12 @@ const cheer = ({ G, h, b }) => { // cheerleader: purple top with a white stripe,
   b.add(G.ring(0.143, 0.013), W, [0, 0.213, 0.085], [1, 0.93, 1]); // stripe
   for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; b.add(G.blob, W, [Math.cos(a) * 0.092, 0.268 + Math.sin(a) * 0.06, 0.16 - Math.sin(a) * 0.05], 0.022); } // collar
   b.both(G.cap(0.039, 0.03), P, [0.075, 0.128, 0.146], 1, [-0.35, 0, 0]).both(G.ring(0.036, 0.011, 14), W, [0.075, 0.1, 0.157], 1, [1.25, 0, 0]); // sleeves
-  const strand = G.cyl(0.0125, 0.007, 0.05, 6);
+  const strand = G.cyl(0.0162, 0.009, 0.065, 6);
   for (let k = 0; k < 110; k++) { // pom-poms: a ball of strands on each front paw
-    const y = 1 - (k + 0.5) / 110 * 2, r = Math.sqrt(1 - y * y), a = k * 2.4, d = [Math.cos(a) * r, y, Math.sin(a) * r], o = 0.047 + (k * 7 % 5) * 0.004;
-    b.both(strand, [Y, W, '#ff4fa3'][k % 3], [0.097 + d[0] * o, 0.09 + d[1] * o, 0.226 + d[2] * o], 1, [Math.acos(y), Math.atan2(d[0], d[2]), 0, 'YXZ']);
+    const y = 1 - (k + 0.5) / 110 * 2, r = Math.sqrt(1 - y * y), a = k * 2.4, d = [Math.cos(a) * r, y, Math.sin(a) * r], o = 0.061 + (k * 7 % 5) * 0.0052;
+    b.both(strand, [P, W, '#7df0dc'][k % 3], [0.108 + d[0] * o, 0.102 + d[1] * o, 0.236 + d[2] * o], 1, [Math.acos(y), Math.atan2(d[0], d[2]), 0, 'YXZ']);
   }
-  b.both(G.ball, '#ff8cc4', [0.097, 0.09, 0.226], 0.055);
+  b.both(G.ball, P, [0.108, 0.102, 0.236], 0.0715);
   h.both(G.ball, P, [0.047, 0.142, 0.045], [0.05, 0.034, 0.02], [0, 0, 0.45]).both(G.ball, W, [0.05, 0.143, 0.058], [0.027, 0.016, 0.012], [0, 0, 0.45]).add(G.blob, Y, [0, 0.13, 0.062], 0.02); // bow
 };
 const flowers = ({ G, h, b }) => { // flower crown, eyelashes, pearls and a bow
