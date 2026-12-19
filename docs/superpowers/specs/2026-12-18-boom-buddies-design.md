@@ -54,7 +54,7 @@ A 4-player online party game for the user's family (user, wife, family) to play 
 - **Ice** shows moving light, glints and a snowy edge; players slide in a surfing pose with ice chips (user decision).
 - **Controller Settings** (user decision): on phones the arrow pad and bomb button can be placed and sized anywhere from the home screen; they are locked during a game.
 - Round: 2:00 timer (user decision), then the DEATHMATCH starts at once: blocks drop in a spiral from the edges inward (~26 s to fill the arena) until one player is left or the arena is full; being hit kills.
-- Death: hit by a blast = out for the round, becomes spectator. Last one alive wins the round; if everyone dies at once, draw.
+- Death: hit by a blast = out for the round, becomes spectator. Last one alive wins the round; if everyone dies at once, draw. When every real player is out, the round ends at once and one of the bots left wins it (user decision: no waiting).
 - Match: best of 3 (host can pick 3 or 5). Round wins shown as stars next to each player.
 - Each round picks a random arena (unless host fixed one).
 

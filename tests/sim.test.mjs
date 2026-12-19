@@ -200,6 +200,17 @@ test('last player alive wins after grace; simultaneous death is a draw', () => {
   assert.equal(d.winner, -1);
 });
 
+test('when all real players are out, a bot wins without waiting', () => {
+  const s = emptyRound(); s.players[2].isBot = s.players[3].isBot = true;
+  s.players[0].alive = false; run(s, C.GRACE_T + 5); assert.equal(s.phase, 'play', 'one real player still in');
+  s.players[1].alive = false; run(s, 1); const champ = s.champ; assert.ok(champ === 2 || champ === 3);
+  for (const p of s.players) s.flame[I(p.x, p.y)] = 20; // the winner can't be lost in the last moment
+  run(s, C.GRACE_T); assert.equal(s.phase, 'over'); assert.equal(s.winner, champ); assert.ok(s.players[champ].alive);
+  const g = emptyRound(); g.players[1].isBot = g.players[2].isBot = g.players[3].isBot = true; g.players[0].gone = true;
+  run(g, C.GRACE_T + 1); assert.ok(g.winner > 0, 'someone who left does not hold up the round');
+  const b = emptyRound(); b.players.forEach(p => { p.isBot = true; }); run(b, C.GRACE_T + 5); assert.equal(b.phase, 'play', 'bots alone play on');
+});
+
 test('dead players do nothing', () => {
   const s = emptyRound();
   s.players[0].alive = false;

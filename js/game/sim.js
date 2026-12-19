@@ -35,7 +35,7 @@ export function createRound({ arenaId, seed, players }) {
       };
     }),
     closing: null, wave: { next: C.WAVE_EVERY, warn: 0, side: null },
-    ending: 0, winner: null, events: [],
+    ending: 0, winner: null, champ: null, events: [],
   };
 }
 
@@ -178,7 +178,7 @@ export function applyItem(p, type) {
 }
 
 function hit(s, p, unstoppable = false) {
-  if (!p.alive || p.jump) return;
+  if (!p.alive || p.jump || p.slot === s.champ) return;
   if (!unstoppable) {
     if (p.invuln > 0) return;
     if (p.shield) { p.shield = false; p.shieldT = 0; p.invuln = C.INVULN_T; s.events.push({ k: 'shield', slot: p.slot }); return; }
@@ -432,10 +432,15 @@ export function step(s, inputs = {}) {
   if (s.players.length >= 2) {
     const alive = s.players.filter(p => p.alive);
     if (alive.length <= 1 && !s.ending) s.ending = C.GRACE_T;
+    // Every real player is out: nobody waits for the bots to finish, one of them wins now. (gone: left the room)
+    if (!s.ending && s.players.some(p => !p.isBot) && alive.every(p => p.isBot || p.gone)) {
+      const bots = alive.filter(p => p.isBot);
+      if (bots.length) { s.champ = bots[Math.floor(rand(s) * bots.length)].slot; s.ending = C.GRACE_T; }
+    }
   } else if (s.players.every(p => !p.alive) && !s.ending) s.ending = C.GRACE_T;
   if (s.ending && --s.ending === 0) {
     const alive = s.players.filter(p => p.alive);
-    s.winner = alive.length === 1 ? alive[0].slot : -1;
+    s.winner = s.champ ?? (alive.length === 1 ? alive[0].slot : -1);
     s.phase = 'over';
     s.events.push({ k: 'roundover', winner: s.winner });
   }

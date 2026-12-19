@@ -62,7 +62,7 @@ const BASICS = [
   ['🎮', 'Move', 'Phone: press an arrow, or slide your thumb from one to another. You can move and resize them under Controller on the first screen. Computer: W A S D or the arrow keys, both work.'],
   ['💣', 'Drop a bomb', 'Phone: the big round button. Computer: Space or Enter. It blows up after 2.5 seconds, in a cross shape.'],
   ['📦', 'Break bricks', `About 1 of every ${perThree} bricks hides a power-up. Fire burns power-ups lying on the floor, so be careful!`],
-  ['🏆', 'Win', 'Be the last one standing to win the round. The first to win 2 rounds (or 3 in “Best of 5”) wins the match.'],
+  ['🏆', 'Win', 'Be the last one standing to win the round. The first to win 2 rounds (or 3 in “Best of 5”) wins the match. If all the real players are out, a bot wins the round right away.'],
   ['⏱️', 'Time', `A round lasts ${clock(ROUND_T)}, then the DEATHMATCH starts: the walls close in, and nothing protects you from them.`],
 ];
 

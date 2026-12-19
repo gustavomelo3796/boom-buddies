@@ -135,7 +135,10 @@ function hostOnLeave(id) {
   if (slot === undefined) return;
   const nm = lobby.seats[slot] ? lobby.seats[slot].name : 'A player';
   if (!lobby.inMatch) lobby.seats[slot] = null;
-  else { lobby.seats[slot] = null; remoteIn[slot] = { dx: 0, dy: 0, p: 0, lastP: 0 }; }
+  else {
+    lobby.seats[slot] = null; remoteIn[slot] = { dx: 0, dy: 0, p: 0, lastP: 0 };
+    const left = match && match.state && match.state.players.find(p => p.slot === slot); if (left) left.gone = true;
+  }
   toast(`${nm} left`);
   broadcastLobby();
 }
