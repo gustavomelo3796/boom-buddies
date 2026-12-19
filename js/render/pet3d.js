@@ -50,8 +50,8 @@ const shades = ({ G, h, b }) => { // sunglasses and a pilot's leather jacket wit
 };
 const ballet = ({ T, G, h, b }) => { // ballerina: layered tutu, satin sash, ballet slippers with ribbons, tiara (no shirt: user decision)
   const S = '#ff4f9e', W = '#ffffff', Y = '#ffd23a';
-  b.add(tulle(T, 0.012, 0.232, 0.035, 0), W).add(tulle(T, -0.018, 0.256, 0.045, 2), '#ffc9e1').add(tulle(T, -0.05, 0.272, 0.055, 4), W);
-  for (let k = 0; k < 14; k++) { const a = (k + 0.5) / 14 * 6.283, r = 0.205 * (1 - 0.18 * Math.max(0, -Math.sin(a))); b.add(G.blob, Y, [Math.cos(a) * r, 0.212 + Math.sin(a) * r, -0.004], 0.009); } // gold dots
+  b.add(tulle(T, 0.012, 0.198, 0.028, 0), W).add(tulle(T, -0.014, 0.215, 0.036, 2), '#ffc9e1').add(tulle(T, -0.04, 0.228, 0.044, 4), W);
+  for (let k = 0; k < 14; k++) { const a = (k + 0.5) / 14 * 6.283, r = 0.182 * (1 - 0.18 * Math.max(0, -Math.sin(a))); b.add(G.blob, Y, [Math.cos(a) * r, 0.212 + Math.sin(a) * r, 0.002], 0.008); } // gold dots
   b.add(G.ring(0.152, 0.013), S, [0, 0.212, 0.012], [1, 0.95, 2.8]); // sash
   b.both(G.ball, S, [0.075, 0.047, 0.179], [0.042, 0.033, 0.052]).both(G.ring(0.035, 0.008, 16), S, [0.075, 0.094, 0.156], 1, [1.25, 0.35, 0]).both(G.ring(0.035, 0.008, 16), S, [0.075, 0.094, 0.156], 1, [1.25, -0.35, 0]); // slippers and crossed ribbons
   h.add(G.ring(0.092, 0.009), Y, [0, 0.092, 0.012], [1, 1, 1], [1.25, 0, 0]); // tiara
