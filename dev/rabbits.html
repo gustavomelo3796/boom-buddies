@@ -10,7 +10,7 @@ const T = await import('https://unpkg.com/three@0.170.0/build/three.module.min.j
 const R = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
 const scene = new T.Scene(), CW = 1.5, CH = 1.42;
 scene.add(new T.HemisphereLight('#f4fbff', '#b6cf8e', 1.9)); const sun = new T.DirectionalLight('#fff2d8', 2.4); sun.position.set(-5, 10, 9); scene.add(sun);
-const only = new URLSearchParams(location.search).get('n'), names = [['1. Christmas', 'light blue, Santa hat'], ['2. Boxer', 'black, gloves and champion belt'], ['3. Cool', 'blue, sunglasses and leather jacket'], ['4. Cheerleader', 'pink, costume and pom-poms'], ['5. Flower', 'yellow, flower crown and pearls']];
+const only = new URLSearchParams(location.search).get('n'), names = [['1. Christmas', 'light blue, Santa hat'], ['2. Boxer', 'black, gloves and champion belt'], ['3. Cool', 'blue, sunglasses and leather jacket'], ['4. Cheerleader', 'pink, skirt and pom-poms'], ['5. Flower', 'yellow, flower crown and pearls']];
 names.forEach(([a, b], i) => { const d = document.createElement('div'); d.className = 'n'; d.style.left = i * 20 + 'vw'; d.innerHTML = `${a}<small>${b}</small>`; document.body.append(d); });
 // Same lean as in the game, seen by a flat camera at the game's angle.
 const E = 62 * Math.PI / 180, up = new T.Vector3(0, Math.cos(E), -Math.sin(E)), w = only ? 2.2 : CW * 5, h = w * innerHeight / innerWidth;

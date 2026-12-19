@@ -16,6 +16,19 @@ function fluff(k, G, hex, [x, y, z], r, n = 60) {
   for (let i = 0; i < n; i++) { const h = 1 - (i + 0.5) / n * 2, q = Math.sqrt(1 - h * h), a = i * 2.4, o = r * (0.74 + (i % 3) * 0.03); k.add(G.blob, hex, [x + Math.cos(a) * q * o, y + h * o, z + Math.sin(a) * q * o], r * 0.34); }
 }
 
+/** A band of a pleated skirt around the body: v 0 at the waist .. 1 at the edge. Has an inside too. */
+function pleats(T, v0, v1) {
+  const N = 20, S = 6, M = 4, pos = [], idx = [], n = N * S;
+  for (const side of [0, 1]) for (let j = 0; j <= M; j++) for (let i = 0; i <= n; i++) {
+    const v = v0 + (v1 - v0) * j / M, a = i / n * Math.PI * 2, f = (i % S) / S, fold = f < 0.8 ? f / 0.8 : (1 - f) / 0.2; // each pleat rises slowly and drops fast
+    const r = 0.153 + 0.08 * v ** 0.75 + (fold - 0.5) * 0.02 * (0.25 + v) - side * 0.004;
+    pos.push(Math.cos(a) * r, 0.212 + Math.sin(a) * r * (0.95 - 0.08 * v), -0.005 - 0.135 * v);
+  }
+  const row = n + 1, half = row * (M + 1);
+  for (let j = 0; j < M; j++) for (let i = 0; i < n; i++) { const a = j * row + i, b = a + 1, c = a + row, d = c + 1; idx.push(a, c, b, b, c, d, a + half, b + half, c + half, b + half, d + half, c + half); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
 // Outfits. h: on the head, b: on the body (added with the same tools as the rabbit itself).
 const santa = ({ T, G, h }) => { // one soft hat that flops to the side, with a fluffy brim and ball
   for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283; h.add(G.blob, '#ffffff', [Math.cos(a) * 0.09, 0.104, Math.sin(a) * 0.09], 0.031); }
@@ -37,17 +50,11 @@ const shades = ({ G, h, b }) => { // sunglasses and a pilot's leather jacket wit
   b.both(G.cap(0.041, 0.034), L, [0.075, 0.124, 0.147], 1, [-0.35, 0, 0]).both(G.ring(0.036, 0.013, 14), D, [0.075, 0.092, 0.159], 1, [1.25, 0, 0]); // sleeves
   b.both(G.ball, '#ffc93a', [0.157, 0.235, 0.045], [0.014, 0.03, 0.03]).both(G.ball, '#2f6bff', [0.166, 0.235, 0.045], [0.01, 0.018, 0.018]); // badges
 };
-const cheer = ({ G, h, b }) => { // cheerleader: aqua green top with a white stripe, pleated skirt, fluffy pom-poms, a big bow
+const cheer = ({ T, G, h, b }) => { // cheerleader: modern aqua green pleated skirt (no shirt: user decision), fluffy pom-poms, a big bow
   const P = '#12c4a6', W = '#ffffff', Y = '#ffd23a';
-  b.add(G.ball, P, [0, 0.213, 0.045], [0.153, 0.142, 0.175]); // top
-  for (let k = 0; k < 18; k++) { // skirt: pleats all around the waist, opening towards the back
-    const a = k / 18 * 6.283, x = Math.cos(a), y = Math.sin(a);
-    b.add(G.box, k % 2 ? W : P, [x * 0.184, 0.212 + y * 0.172, -0.072], [k % 2 ? 0.02 : 0.026, 0.071, 0.13], [0, -0.34, a, 'ZYX']);
-  }
-  b.add(G.ring(0.157, 0.014), Y, [0, 0.212, -0.004], [1, 0.94, 1]); // belt
-  b.add(G.ring(0.143, 0.013), W, [0, 0.213, 0.085], [1, 0.93, 1]); // stripe
-  for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; b.add(G.blob, W, [Math.cos(a) * 0.092, 0.268 + Math.sin(a) * 0.06, 0.16 - Math.sin(a) * 0.05], 0.022); } // collar
-  b.both(G.cap(0.039, 0.03), P, [0.075, 0.128, 0.146], 1, [-0.35, 0, 0]).both(G.ring(0.036, 0.011, 14), W, [0.075, 0.1, 0.157], 1, [1.25, 0, 0]); // sleeves
+  const skirt = (v0, v1, c) => b.add(pleats(T, v0, v1), c); // sporty skirt: crisp pleats, two thin lines near the edge
+  skirt(0, 0.62, P); skirt(0.62, 0.7, W); skirt(0.7, 0.8, P); skirt(0.8, 0.88, W); skirt(0.88, 1, P);
+  b.add(G.ring(0.153, 0.012), W, [0, 0.212, 0.012], [1, 0.95, 2.6]).add(G.ring(0.16, 0.006), P, [0, 0.212, 0.012], [1, 0.95, 1.6]); // wide waistband with a line
   const strand = G.cyl(0.0162, 0.009, 0.065, 6);
   for (let k = 0; k < 110; k++) { // pom-poms: a ball of strands on each front paw
     const y = 1 - (k + 0.5) / 110 * 2, r = Math.sqrt(1 - y * y), a = k * 2.4, d = [Math.cos(a) * r, y, Math.sin(a) * r], o = 0.061 + (k * 7 % 5) * 0.0052;
