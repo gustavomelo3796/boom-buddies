@@ -16,16 +16,14 @@ function fluff(k, G, hex, [x, y, z], r, n = 60) {
   for (let i = 0; i < n; i++) { const h = 1 - (i + 0.5) / n * 2, q = Math.sqrt(1 - h * h), a = i * 2.4, o = r * (0.74 + (i % 3) * 0.03); k.add(G.blob, hex, [x + Math.cos(a) * q * o, y + h * o, z + Math.sin(a) * q * o], r * 0.34); }
 }
 
-/** A band of a pleated skirt around the body: v 0 at the waist .. 1 at the edge. Has an inside too. */
-function pleats(T, v0, v1) {
-  const N = 20, S = 6, M = 4, pos = [], idx = [], n = N * S;
-  for (const side of [0, 1]) for (let j = 0; j <= M; j++) for (let i = 0; i <= n; i++) {
-    const v = v0 + (v1 - v0) * j / M, a = i / n * Math.PI * 2, f = (i % S) / S, fold = f < 0.8 ? f / 0.8 : (1 - f) / 0.2; // each pleat rises slowly and drops fast
-    const r = 0.153 + 0.08 * v ** 0.75 + (fold - 0.5) * 0.02 * (0.25 + v) - side * 0.004;
-    pos.push(Math.cos(a) * r, 0.212 + Math.sin(a) * r * (0.95 - 0.08 * v), -0.005 - 0.135 * v);
+/** One soft layer of a tutu around the body, standing out like a plate, with a wavy edge. Flatter below so it clears the floor. */
+function tulle(T, z0, wide, back, phase) {
+  const N = 112, M = 5, pos = [], idx = [], row = N + 1, half = row * (M + 1);
+  for (const side of [0, 1]) for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+    const v = j / M, a = i / N * Math.PI * 2, R = wide * (1 - 0.2 * Math.max(0, -Math.sin(a))), r = 0.142 + (R - 0.142) * v + 0.006 * v * Math.cos(a * 28 + phase);
+    pos.push(Math.cos(a) * r, 0.212 + Math.sin(a) * r, z0 - back * v ** 1.4 + 0.013 * v * Math.sin(a * 14 + phase) - side * 0.005);
   }
-  const row = n + 1, half = row * (M + 1);
-  for (let j = 0; j < M; j++) for (let i = 0; i < n; i++) { const a = j * row + i, b = a + 1, c = a + row, d = c + 1; idx.push(a, c, b, b, c, d, a + half, b + half, c + half, b + half, d + half, c + half); }
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * row + i, b = a + 1, c = a + row, d = c + 1; idx.push(a, c, b, b, c, d, a + half, b + half, c + half, b + half, d + half, c + half); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
@@ -50,18 +48,14 @@ const shades = ({ G, h, b }) => { // sunglasses and a pilot's leather jacket wit
   b.both(G.cap(0.041, 0.034), L, [0.075, 0.124, 0.147], 1, [-0.35, 0, 0]).both(G.ring(0.036, 0.013, 14), D, [0.075, 0.092, 0.159], 1, [1.25, 0, 0]); // sleeves
   b.both(G.ball, '#ffc93a', [0.157, 0.235, 0.045], [0.014, 0.03, 0.03]).both(G.ball, '#2f6bff', [0.166, 0.235, 0.045], [0.01, 0.018, 0.018]); // badges
 };
-const cheer = ({ T, G, h, b }) => { // cheerleader: modern aqua green pleated skirt (no shirt: user decision), fluffy pom-poms, a big bow
-  const P = '#12c4a6', W = '#ffffff', Y = '#ffd23a';
-  const skirt = (v0, v1, c) => b.add(pleats(T, v0, v1), c); // sporty skirt: crisp pleats, two thin lines near the edge
-  skirt(0, 0.62, P); skirt(0.62, 0.7, W); skirt(0.7, 0.8, P); skirt(0.8, 0.88, W); skirt(0.88, 1, P);
-  b.add(G.ring(0.153, 0.012), W, [0, 0.212, 0.012], [1, 0.95, 2.6]).add(G.ring(0.16, 0.006), P, [0, 0.212, 0.012], [1, 0.95, 1.6]); // wide waistband with a line
-  const strand = G.cyl(0.0162, 0.009, 0.065, 6);
-  for (let k = 0; k < 110; k++) { // pom-poms: a ball of strands on each front paw
-    const y = 1 - (k + 0.5) / 110 * 2, r = Math.sqrt(1 - y * y), a = k * 2.4, d = [Math.cos(a) * r, y, Math.sin(a) * r], o = 0.061 + (k * 7 % 5) * 0.0052;
-    b.both(strand, [P, W, '#7df0dc'][k % 3], [0.108 + d[0] * o, 0.102 + d[1] * o, 0.236 + d[2] * o], 1, [Math.acos(y), Math.atan2(d[0], d[2]), 0, 'YXZ']);
-  }
-  b.both(G.ball, P, [0.108, 0.102, 0.236], 0.0715);
-  h.both(G.ball, P, [0.047, 0.142, 0.045], [0.05, 0.034, 0.02], [0, 0, 0.45]).both(G.ball, W, [0.05, 0.143, 0.058], [0.027, 0.016, 0.012], [0, 0, 0.45]).add(G.blob, Y, [0, 0.13, 0.062], 0.02); // bow
+const ballet = ({ T, G, h, b }) => { // ballerina: layered tutu, satin sash, ballet slippers with ribbons, tiara (no shirt: user decision)
+  const S = '#ff4f9e', W = '#ffffff', Y = '#ffd23a';
+  b.add(tulle(T, 0.012, 0.232, 0.035, 0), W).add(tulle(T, -0.018, 0.256, 0.045, 2), '#ffc9e1').add(tulle(T, -0.05, 0.272, 0.055, 4), W);
+  for (let k = 0; k < 14; k++) { const a = (k + 0.5) / 14 * 6.283, r = 0.205 * (1 - 0.18 * Math.max(0, -Math.sin(a))); b.add(G.blob, Y, [Math.cos(a) * r, 0.212 + Math.sin(a) * r, -0.004], 0.009); } // gold dots
+  b.add(G.ring(0.152, 0.013), S, [0, 0.212, 0.012], [1, 0.95, 2.8]); // sash
+  b.both(G.ball, S, [0.075, 0.047, 0.179], [0.042, 0.033, 0.052]).both(G.ring(0.035, 0.008, 16), S, [0.075, 0.094, 0.156], 1, [1.25, 0.35, 0]).both(G.ring(0.035, 0.008, 16), S, [0.075, 0.094, 0.156], 1, [1.25, -0.35, 0]); // slippers and crossed ribbons
+  h.add(G.ring(0.092, 0.009), Y, [0, 0.092, 0.012], [1, 1, 1], [1.25, 0, 0]); // tiara
+  for (const [x, y, t] of [[0, 0.16, 0.062], [0.036, 0.146, 0.046], [-0.036, 0.146, 0.046], [0.066, 0.127, 0.032], [-0.066, 0.127, 0.032]]) { const z = 0.1 - Math.abs(x) * 0.5; h.add(G.cone(0.016, t), Y, [x, y - 0.018, z], 1, [0, 0, -x * 4]).add(G.blob, x ? W : S, [x * 1.1, y + t * 0.5 - 0.016, z], x ? 0.0105 : 0.016); }
 };
 const flowers = ({ G, h, b }) => { // flower crown, eyelashes, pearls and a bow
   const C = ['#ff6fb0', '#ffffff', '#b98cff', '#ff6fb0', '#ffffff'];
@@ -76,12 +70,12 @@ export const PETS = [
   { fur: '#9fdcff', deep: '#6fbdf0', dress: santa },
   { fur: '#41404f', deep: '#2b2a37', tip: '#e8202c', nose: '#ff8fa0', cream: '#d9d7e4', dress: boxer },
   { fur: '#2f6bff', deep: '#1f4ccc', dress: shades },
-  { fur: '#ff9ccb', deep: '#f271ad', dress: cheer },
+  { fur: '#ff9ccb', deep: '#f271ad', shoe: '#ff4f9e', dress: ballet },
   { fur: '#ffd84d', deep: '#f0b028', tip: '#ff6fb0', dress: flowers },
 ];
 
 export function makePet(T, n) {
-  const { G, maker, forward } = parts3D(T), { fur, deep, cream = '#fff6e6', tip = '#2c2740', nose = '#2c2740', dress } = PETS[n % PETS.length], dark = '#2c2740', peach = '#ffc3a0';
+  const { G, maker, forward } = parts3D(T), { fur, deep, cream = '#fff6e6', tip = '#2c2740', nose = '#2c2740', shoe, dress } = PETS[n % PETS.length], dark = '#2c2740', peach = '#ffc3a0';
   const mat = new T.MeshPhongMaterial({ vertexColors: true, shininess: 24, specular: '#222' }); forward(mat);
   const mesh = (k, parent) => { const o = new T.Mesh(merge(k.list), mat); o.castShadow = true; parent.add(o); return o; };
   const root = new T.Group(), lean = new T.Group(), yaw = new T.Group(), body = new T.Group(), head = new T.Group();
@@ -109,7 +103,7 @@ export function makePet(T, n) {
   const legs = [-1, 1].map(s => {
     const g = new T.Group(), k = maker(); g.position.set(s * 0.13, 0.2, -0.1);
     k.add(G.ball, deep, [0, -0.04, 0.005], [0.068, 0.105, 0.105]).add(G.ball, deep, [s * 0.006, -0.125, 0.012], [0.047, 0.055, 0.07]); // thigh and ankle
-    k.add(G.ball, cream, [s * 0.01, -0.158, 0.055], [0.053, 0.041, 0.105]); for (const x of [-0.03, 0, 0.03]) k.add(G.blob, cream, [s * 0.01 + x, -0.158, 0.145 - Math.abs(x) * 0.5], [0.021, 0.027, 0.026]); // foot with toes
+    k.add(G.ball, shoe || cream, [s * 0.01, -0.158, 0.055], [0.053, 0.041, 0.105]); if (!shoe) for (const x of [-0.03, 0, 0.03]) k.add(G.blob, cream, [s * 0.01 + x, -0.158, 0.145 - Math.abs(x) * 0.5], [0.021, 0.027, 0.026]); // foot with toes
     mesh(k, g); body.add(g); return g;
   });
   root.scale.setScalar(FIGURE * PET_SIZE);
