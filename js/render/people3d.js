@@ -11,17 +11,17 @@ function shapes() {
   const cap = (r, l) => new T.CapsuleGeometry(r, l, 4, 11);
   return { ball: new T.SphereGeometry(1, 16, 12), blob: new T.SphereGeometry(1, 9, 7), cap, cyl: (a, b, h, n = 16) => new T.CylinderGeometry(a, b, h, n), ring: (r, t, n = 28) => new T.TorusGeometry(r, t, 8, n), cone: (r, h) => new T.ConeGeometry(r, h, 10), box: new T.BoxGeometry(1, 1, 1) };
 }
-/** Collects coloured shapes and joins them into one mesh. add(shape, colour, [x,y,z], [sx,sy,sz] or size, [rx,ry,rz]) */
+/** Collects coloured shapes and joins them into one mesh. add(shape, colour, [x,y,z], [sx,sy,sz] or size, [rx,ry,rz, order]) */
 function maker() {
   const list = [], m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), w = new T.Vector3();
   return {
     list,
     add(g, hex, at = [0, 0, 0], size = 1, rot = [0, 0, 0]) {
       const s = Array.isArray(size) ? size : [size, size, size];
-      list.push([g.clone().applyMatrix4(m.compose(v.set(...at), q.setFromEuler(e.set(...rot)), w.set(...s))), hex]); return this;
+      list.push([g.clone().applyMatrix4(m.compose(v.set(...at), q.setFromEuler(e.set(rot[0], rot[1], rot[2], rot[3] || 'XYZ')), w.set(...s))), hex]); return this;
     },
     both(g, hex, at, size, rot = [0, 0, 0]) { // mirrored left and right
-      this.add(g, hex, at, size, rot); return this.add(g, hex, [-at[0], at[1], at[2]], size, [rot[0], -rot[1], -rot[2]]);
+      this.add(g, hex, at, size, rot); return this.add(g, hex, [-at[0], at[1], at[2]], size, [rot[0], -rot[1], -rot[2], rot[3]]);
     },
   };
 }

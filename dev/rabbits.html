@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Rabbits</title>
+<!-- Development page: the five rabbits close up (front, side, back), straight from the game's own models -->
+<style>body{margin:0;background:#cfeaa8;font-family:"Trebuchet MS",sans-serif;color:#24345e;overflow:hidden}canvas{position:fixed;inset:0;width:100vw;height:100vh}
+.n{position:fixed;top:14px;width:20vw;text-align:center;font-weight:800;font-size:22px}.n small{display:block;font-size:14px;font-weight:600}</style>
+<canvas id="c"></canvas>
+<script type="module">
+import { setThree } from '../js/render/kit3d.js';
+import { makePet, posePet } from '../js/render/pet3d.js';
+const T = await import('https://unpkg.com/three@0.170.0/build/three.module.min.js'); setThree(T);
+const R = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
+const scene = new T.Scene(), CW = 1.5, CH = 1.42;
+scene.add(new T.HemisphereLight('#f4fbff', '#b6cf8e', 1.9)); const sun = new T.DirectionalLight('#fff2d8', 2.4); sun.position.set(-5, 10, 9); scene.add(sun);
+const only = new URLSearchParams(location.search).get('n'), names = [['1. Christmas', 'light blue, Santa hat'], ['2. Boxer', 'black, red boxing gloves'], ['3. Cool', 'blue, sunglasses'], ['4. Cheerleader', 'pink, costume and pom-poms'], ['5. Flower', 'yellow, flower crown and pearls']];
+names.forEach(([a, b], i) => { const d = document.createElement('div'); d.className = 'n'; d.style.left = i * 20 + 'vw'; d.innerHTML = `${a}<small>${b}</small>`; document.body.append(d); });
+// Same lean as in the game, seen by a flat camera at the game's angle.
+const E = 62 * Math.PI / 180, up = new T.Vector3(0, Math.cos(E), -Math.sin(E)), w = only ? 2.2 : CW * 5, h = w * innerHeight / innerWidth;
+const cam = new T.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 100); cam.position.set(0, Math.sin(E) * 30, Math.cos(E) * 30); cam.lookAt(0, 0, 0); if (only) { cam.position.x += (only - 3) * CW; cam.position.addScaledVector(up, 0.85); document.head.append(Object.assign(document.createElement('style'), { textContent: '.n{display:none}' })); }
+names.forEach((_, i) => [0.25, 1.35, Math.PI].forEach((yaw, j) => { const p = makePet(T, i); posePet(p, { yaw, dist: 0, move: 0, time: 0.4 }); p.root.position.set((i - 2) * CW, 0, 0).addScaledVector(up, (1 - j) * CH - 0.62); scene.add(p.root); }));
+R.setPixelRatio(2); R.setSize(innerWidth, innerHeight, false); R.render(scene, cam); document.title = 'ready';
+</script>
