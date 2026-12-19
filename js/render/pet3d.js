@@ -63,7 +63,7 @@ const flowers = ({ G, h, b }) => { // flower crown, eyelashes, pearls and a bow
     h.add(G.blob, '#39b36b', [x * 1.12, y - 0.016, z - 0.02], [0.03, 0.014, 0.014]); });
   for (const t of [-0.5, 0, 0.5]) h.both(G.box, '#2c2740', [0.083 + t * 0.018, 0.078 - Math.abs(t) * 0.012, 0.104], [0.006, 0.028, 0.006], [0, 0, -0.5 - t * 0.6]);
   for (let k = 0; k < 9; k++) { const a = (k - 4) * 0.33; b.add(G.blob, '#ffffff', [Math.sin(a) * 0.112, 0.262 - Math.cos(a) * 0.062, 0.19 + Math.cos(a) * 0.04], 0.0175); }
-  b.both(G.ball, '#ff4f9e', [0.042, 0.352, -0.255], [0.04, 0.027, 0.018], [0, 0, 0.4]).add(G.blob, '#ff8cc4', [0, 0.35, -0.262], 0.02);
+  b.both(G.ball, '#ff4f9e', [0.04, 0.325, -0.275], [0.04, 0.027, 0.018], [0, 0, 0.4]).add(G.blob, '#ff8cc4', [0, 0.322, -0.285], 0.018);
 };
 export const PETS = [
   { fur: '#9fdcff', deep: '#6fbdf0', dress: santa },
@@ -82,7 +82,7 @@ export function makePet(T, n) {
   const b = maker();
   b.add(G.ball, fur, [0, 0.21, -0.02], [0.155, 0.145, 0.215]).add(G.ball, cream, [0, 0.185, 0.045], [0.128, 0.12, 0.165]);
   for (const [x, y, z, s] of [[0, 0.23, 0.17, 0.07], [0.055, 0.25, 0.15, 0.055], [-0.055, 0.25, 0.15, 0.055]]) b.add(G.blob, cream, [x, y, z], s); // chest fluff
-  b.add(G.ball, fur, [0, 0.27, -0.235], [0.06, 0.06, 0.06]); fluff(b, G, cream, [0, 0.275, -0.272], 0.078); // round fluffy tail
+  b.add(G.ball, fur, [0, 0.27, -0.235], [0.075, 0.085, 0.075]).add(G.cone(0.062, 0.15), tip, [0, 0.375, -0.265], 1, [-0.25, 0, 0]); // tail with a dark tip (user decision: keep this one)
   b.both(G.cap(0.032, 0.07), fur, [0.075, 0.1, 0.15], 1, [-0.35, 0, 0]).both(G.ball, cream, [0.075, 0.05, 0.175], [0.036, 0.028, 0.045]); // front paws
   // head: big cheeks, ears that stick out sideways so the rider stays in view
   head.position.set(0, 0.34, 0.2); body.add(head);
