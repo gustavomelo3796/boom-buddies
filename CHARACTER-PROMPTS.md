@@ -137,7 +137,7 @@ When you put a picture in the right folder, the game uses it automatically. Any 
 
 ## 8. Bella — the Ballerina (folder `bella`)
 
-**Base prompt:** A graceful cheerful young woman ballerina with light caramel brown wavy hair down to the chest with curled ends and a big side-swept fringe, light skin with rosy cheeks, light brown eyes.
+**Base prompt:** A graceful cheerful young woman ballerina with medium chocolate brown thick wavy hair with flicked curls ending at the chest and a big side-swept fringe, light skin with rosy cheeks, light amber brown eyes.
 
 | # | Outfit | Outfit text |
 |---|---|---|

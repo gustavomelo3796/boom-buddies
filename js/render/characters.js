@@ -98,10 +98,10 @@ export const CHARACTERS = [
     ],
   },
   {
-    id: 'bella', name: 'Bella', role: 'Ballerina', gender: 'f', color: '#ff8fc4', skin: '#ffdcc8', hair: '#c08a5c', hairStyle: 'long', eyes: '#a0682f',
-    face: [0.49, 0.355, 0.47], // where her face is in her pictures (middle x, middle y, size): blonde hair is too close to skin to find it by colour
+    id: 'bella', name: 'Bella', role: 'Ballerina', gender: 'f', color: '#ff8fc4', skin: '#ffdcc8', hair: '#8a5529', hairStyle: 'long', eyes: '#b8701c',
+    face: [0.51, 0.355, 0.47], // where her face is in her pictures (middle x, middle y, size): blonde hair is too close to skin to find it by colour
     outfits: [
-      ['Prima Ballerina', '#f886bd', '#ffc3de', '#ff5fa8', 'bow', 'none'],
+      ['Prima Ballerina', '#f77fcb', '#ffb8e0', '#ee4fb2', 'bow', 'none'],
       ['White Swan', '#ffffff', '#f2f6ff', '#c9d6ea', 'tiara', 'none'],
       ['Lavender Dream', '#c3a1f5', '#e2d2ff', '#ffffff', 'flowers', 'stars'],
       ['Snowflake', '#8fd0ff', '#d6efff', '#ffffff', 'tiara', 'stars'],
