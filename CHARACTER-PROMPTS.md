@@ -45,50 +45,50 @@ When you put a picture in the right folder, the game uses it automatically. Any 
 | 7 | Holiday Baker | red Christmas sweater with green trim, a Santa hat, white pants |
 | 8 | Royal Feast | purple royal chef robe with gold trim, a small golden crown, gold cape |
 
-## 2. Nova — the Astronaut (folder `nova`)
+## 2. Lila — the Fairy (folder `lila`)
 
-**Base prompt:** An adventurous young woman astronaut with a bright orange-red ponytail, light skin with freckles, green eyes. Signature color: white and silver with blue details.
-
-| # | Outfit | Outfit text |
-|---|---|---|
-| 1 | Space Suit | white and silver space suit with blue stripes, round clear glass helmet, mission badge on the chest |
-| 2 | Mars Explorer | orange space suit with white details, round clear helmet, utility belt |
-| 3 | Galaxy | dark navy suit covered in little yellow stars, a yellow visor over the eyes |
-| 4 | Moon Walker | light gray moon suit, big cyan headphones, chest badge |
-| 5 | Jet Pilot | brown leather pilot jacket, olive green pants, old-style aviator cap with goggles, yellow scarf |
-| 6 | Rocket Girl | red jacket with white rocket patches, white pants, red-and-white beanie |
-| 7 | Alien Friend | green jumpsuit, a headband with two bouncy purple antennae |
-| 8 | Star Captain | blue captain uniform with gold buttons, a short white cape, a small silver tiara with a star |
-
-## 3. Dakota — the Cowgirl (folder `dakota`)
-
-**Base prompt:** A spunky young cowgirl with two long auburn braids, light tan skin, green eyes. Signature color: orange.
+**Base prompt:** A cute fairy girl with bright red hair in one long thick braid over the front of her shoulder, side-swept fringe, light skin with rosy cheeks, emerald green eyes. Same face and body as Bella. Signature color: yellow and mint green.
 
 | # | Outfit | Outfit text |
 |---|---|---|
-| 1 | Ranch Hand | orange plaid shirt, brown leather vest, blue jeans, brown cowboy hat, brown boots |
-| 2 | Rodeo Star | red shirt with a pink neck scarf, blue jeans, pink cowboy hat, white boots |
-| 3 | Desert Rider | sand-colored shirt, red bandana tied on the head, brown vest, brown pants |
-| 4 | Sheriff | brown shirt with a shiny gold star badge, dark pants, tan cowboy hat |
-| 5 | Country Singer | sparkly pink fringe jacket covered in little stars, white pants, white cowboy hat |
-| 6 | Farm Girl | denim overalls over a striped red shirt, straw hat |
-| 7 | Winter Ranch | warm red wool coat, brown pants, cream knit beanie, cream scarf |
-| 8 | Night Rider | black shirt and black pants, purple belt, black cowboy hat |
+| 1 | Petal Fairy | crown of colorful flowers, mint green top, skirt of big yellow flower petals, sparkly see-through fairy wings, little green leaf boots |
+| 2 | Rose Fairy | crown of pink roses, dress of pink rose petals, see-through pink wings, green leaf boots |
+| 3 | Snow Fairy | small silver tiara, white and ice blue dress with snowflakes, frosty see-through wings, white boots |
+| 4 | Autumn Fairy | crown of orange maple leaves, orange and brown leaf dress, amber see-through wings, brown boots |
+| 5 | Night Fairy | small gold tiara, dark blue dress with gold stars, shimmering blue see-through wings, dark blue boots |
+| 6 | Berry Fairy | crown of berries and small flowers, purple dress with pink trim, lilac see-through wings, purple boots |
+| 7 | Holiday Fairy | Santa hat, red dress with white fluffy trim, see-through wings, green boots |
+| 8 | Golden Fairy | small golden crown, cream and gold dress, golden see-through wings, gold boots |
 
-## 4. Zuri — the Rock Star (folder `zuri`)
+## 3. Roxy — the Pop Star (folder `roxy`)
 
-**Base prompt:** A fun young woman rock star with a huge round fluffy purple puff of hair, light skin, purple eyes. Signature color: purple.
+**Base prompt:** A cute pop star girl with long straight loose golden blonde hair, side-swept fringe, light skin with rosy cheeks, bright blue eyes. Same face and body as Bella. Signature color: electric blue.
 
 | # | Outfit | Outfit text |
 |---|---|---|
-| 1 | Purple Rock | purple t-shirt with yellow stars, black pants, big yellow headphones |
-| 2 | Punk Spark | black jacket with green lightning bolts, red pants, studded belt |
-| 3 | Disco Fever | shiny gold sequin top, white bell-bottom pants, pink star-shaped sunglasses |
-| 4 | Pop Idol | pink-and-white striped top, white skirt over leggings, big white bow in the hair |
-| 5 | Jazz Night | navy suit with a red scarf, red beret |
-| 6 | Festival | turquoise top, orange pants, colorful flower crown |
-| 7 | Golden Diva | golden dress, white cape, small sparkling tiara |
-| 8 | DJ Beats | teal hoodie, black pants, yellow cap, chest badge |
+| 1 | Electric Blue | yellow star hair clip, thin black headset microphone, short electric blue sequin dress, shiny dark navy blue boots |
+| 2 | Pink Concert | pink star hair clip, headset microphone, sparkly hot pink dress, white boots |
+| 3 | Disco Silver | silver sequin dress, pink star hair clip, silver boots |
+| 4 | Rock Night | black jacket with green lightning bolts, red skirt, studded belt, black boots |
+| 5 | Summer Tour | yellow cap, yellow top, turquoise skirt, white sneakers |
+| 6 | Purple Glow | headset microphone, glowing purple dress with gold stars, purple boots |
+| 7 | Holiday Show | Santa hat, sparkly red dress with white fluffy trim, white boots |
+| 8 | Golden Diva | small sparkling tiara, golden dress, short white cape, gold boots |
+
+## 4. Luna — the Little Witch (folder `luna`)
+
+**Base prompt:** A cute little witch girl with long straight black hair, straight fringe, light skin with rosy cheeks, silver grey eyes. Same face and body as Bella. Signature color: purple and gold.
+
+| # | Outfit | Outfit text |
+|---|---|---|
+| 1 | Starry Witch | golden crescent moon hair clip, floppy pointed purple witch hat with gold stars, purple dress with gold stars, purple and white striped socks, purple shoes |
+| 2 | Pumpkin Witch | orange pointed witch hat, orange and black dress, orange and black striped socks |
+| 3 | Moonlight | navy pointed witch hat with silver moons, navy dress, silver shoes |
+| 4 | Rose Witch | pink pointed witch hat with roses, pink dress, white socks |
+| 5 | Potion Maker | green pointed witch hat, green dress with a dark apron and tiny potion bottles on the belt |
+| 6 | Cozy Witch | red knit beanie, cream scarf, warm brown coat |
+| 7 | Holiday Magic | Santa hat, red dress with gold stars, green and white striped socks |
+| 8 | Royal Sorceress | small golden crown, black and purple dress with gold trim, short purple cape |
 
 ## 5. Marco — the Pirate (folder `marco`)
 

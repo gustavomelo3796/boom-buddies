@@ -10,7 +10,7 @@ const R = new T.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffe
 const scene = new T.Scene(); scene.background = new T.Color('#9ad06a');
 scene.add(new T.HemisphereLight('#dff0ff', '#9ab36a', 1.9)); const sun = new T.DirectionalLight('#fff2d8', 2.6); sun.position.set(-8, 14, 6); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 }); sun.shadow.mapSize.set(2048, 2048); scene.add(sun);
 const ground = new T.Mesh(lying(60), lam({ color: '#8fc95c' })); ground.receiveShadow = true; scene.add(ground);
-const q = new URLSearchParams(location.search), pose = q.get('pose') || 'idle', list = [...CAST_IDS.map(i => [i, 0]), ['rosa', 1], ['nova', 1]], people = [];
+const q = new URLSearchParams(location.search), pose = q.get('pose') || 'idle', list = [...CAST_IDS.map(i => [i, 0]), ['rosa', 1]], people = [];
 const grid = new T.Group(); scene.add(grid);
 list.forEach(([id, o], i) => ['down', 'right', 'up'].forEach((dir, j) => {
   const only = q.get('ride') === 'only'; const f = makePerson(T, id, o); if (only) f.root.traverse(m => { m.layers.set(5); }); const x = (i - 4.5) * 1.15, z = (j - 1) * 1.55; f.root.position.set(x, 0, z + 0.2); scene.add(f.root); const pet = q.get('ride') ? makePet(T, i % 5) : null; if (pet) { pet.root.position.copy(f.root.position); scene.add(pet.root); } people.push({ f, dir, i, j, pet });

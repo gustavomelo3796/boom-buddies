@@ -20,42 +20,45 @@ export const CHARACTERS = [
     ],
   },
   {
-    id: 'nova', name: 'Nova', role: 'Astronaut', gender: 'f', color: '#dfe6ee', skin: '#ffe1cf', hair: '#e2582b', hairStyle: 'ponytail', eyes: '#2f6b3a',
+    id: 'lila', name: 'Lila', role: 'Fairy', gender: 'f', color: '#8fe0a8', skin: '#ffdcc8', hair: '#d0261b', hairStyle: 'braids', eyes: '#1f8a34',
+    face: [0.5, 0.36, 0.47], fill: 0.6, // her wings do not count as size
     outfits: [
-      ['Space Suit', '#eef2f6', '#c9d3dd', '#3f8de0', 'helmet', 'badge'],
-      ['Mars Explorer', '#f08a3c', '#b85520', '#ffffff', 'helmet', 'belt'],
-      ['Galaxy', '#1d2357', '#1d2357', '#ffd84a', 'visor', 'stars'],
-      ['Moon Walker', '#b8c2cc', '#7f8a96', '#5be0ff', 'headphones', 'badge'],
-      ['Jet Pilot', '#8a5a32', '#4a5d3a', '#f2d14b', 'pilot', 'scarf'],
-      ['Rocket Girl', '#e33b48', '#ffffff', '#ffffff', 'beanie', 'stars'],
-      ['Alien Friend', '#6fdc6a', '#2d7d2a', '#c57bff', 'antenna', 'none'],
-      ['Star Captain', '#2a62c9', '#f2f2f2', '#ffd84a', 'tiara', 'cape'],
+      ['Petal Fairy', '#8fe6b4', '#ffd93b', '#46bf5c', 'flowers', 'none'],
+      ['Rose Fairy', '#ff8fb8', '#ff5f8f', '#46bf5c', 'flowers', 'none'],
+      ['Snow Fairy', '#e8f6ff', '#bfe3ff', '#8fd0ff', 'tiara', 'stars'],
+      ['Autumn Fairy', '#f2963a', '#c9542a', '#8a4a1f', 'flowers', 'none'],
+      ['Night Fairy', '#3a3a8f', '#22225f', '#ffd84a', 'tiara', 'stars'],
+      ['Berry Fairy', '#a04ad0', '#7a2fa8', '#ff6fa5', 'flowers', 'none'],
+      ['Holiday Fairy', '#d9282f', '#2e8b3d', '#ffffff', 'santa', 'none'],
+      ['Golden Fairy', '#f2c14e', '#fff1c9', '#f2c14e', 'crown', 'stars'],
     ],
   },
   {
-    id: 'dakota', name: 'Dakota', role: 'Cowgirl', gender: 'f', color: '#f28a1e', skin: '#f2c8a0', hair: '#8a4a1f', hairStyle: 'braids', eyes: '#4f8a3a',
+    id: 'roxy', name: 'Roxy', role: 'Pop Star', gender: 'f', color: '#2f8dff', skin: '#ffdcc8', hair: '#f2bb42', hairStyle: 'long', eyes: '#1f7ad8',
+    face: [0.5, 0.35, 0.46],
     outfits: [
-      ['Ranch Hand', '#f28a1e', '#3a5fa0', '#8a5a2b', 'cowboy', 'vest'],
-      ['Rodeo Star', '#e8423f', '#3a5fa0', '#ff9fc6', 'cowboy', 'scarf'],
-      ['Desert Rider', '#d8b98a', '#8a6a4a', '#c0392b', 'bandana', 'vest'],
-      ['Sheriff', '#8a5a2b', '#3b3b46', '#f2c14e', 'cowboy', 'badge'],
-      ['Country Singer', '#ff9fc6', '#ffffff', '#ffffff', 'cowboy', 'stars'],
-      ['Farm Girl', '#3a5fa0', '#3a5fa0', '#e8423f', 'straw', 'stripes'],
-      ['Winter Ranch', '#c94f3b', '#5a4632', '#f4e3c3', 'beanie', 'scarf'],
-      ['Night Rider', '#2c2c34', '#2c2c34', '#9b59ff', 'cowboy', 'belt'],
-    ],
-  },
-  {
-    id: 'zuri', name: 'Zuri', role: 'Rock Star', gender: 'f', color: '#9b4dff', skin: '#ffdcc8', hair: '#a54ee8', hairStyle: 'afro', eyes: '#7a2fc0',
-    outfits: [
-      ['Purple Rock', '#9b4dff', '#2c2c34', '#ffd84a', 'headphones', 'stars'],
-      ['Punk Spark', '#2c2c34', '#c0392b', '#38e07b', 'none', 'belt'],
-      ['Disco Fever', '#f2c14e', '#ffffff', '#ff4fa3', 'none', 'stars'],
-      ['Pop Idol', '#ff6fb5', '#ffffff', '#ffffff', 'bow', 'stripes'],
-      ['Jazz Night', '#22325f', '#22325f', '#e8423f', 'beret', 'scarf'],
-      ['Festival', '#3fd0c9', '#f28a1e', '#ff6fb5', 'flowers', 'none'],
+      ['Electric Blue', '#1f6df0', '#1f6df0', '#ffe02e', 'headphones', 'stars'],
+      ['Pink Concert', '#ff5fa8', '#ff8fc8', '#ffffff', 'headphones', 'stars'],
+      ['Disco Silver', '#dfe6ee', '#b8c2cc', '#ff4fa3', 'none', 'stars'],
+      ['Rock Night', '#2c2c34', '#c0392b', '#38e07b', 'none', 'belt'],
+      ['Summer Tour', '#ffd23a', '#3fd0c9', '#ff6fb5', 'cap', 'stripes'],
+      ['Purple Glow', '#9b4dff', '#5b2fb8', '#ffd84a', 'headphones', 'stars'],
+      ['Holiday Show', '#d9282f', '#ffffff', '#f2c14e', 'santa', 'stars'],
       ['Golden Diva', '#e8b931', '#e8b931', '#ffffff', 'tiara', 'cape'],
-      ['DJ Beats', '#13a89e', '#2c2c34', '#ffd84a', 'cap', 'badge'],
+    ],
+  },
+  {
+    id: 'luna', name: 'Luna', role: 'Little Witch', gender: 'f', color: '#8a4fe8', skin: '#ffdcc8', hair: '#201f2a', hairStyle: 'long', eyes: '#8b97a8',
+    face: [0.5, 0.42, 0.42], fill: 0.57, // nor does her hat
+    outfits: [
+      ['Starry Witch', '#6a30cc', '#6a30cc', '#ffd130', 'wizard', 'stars'],
+      ['Pumpkin Witch', '#f2862a', '#2c2c34', '#8fe04a', 'wizard', 'belt'],
+      ['Moonlight', '#22325f', '#22325f', '#dfe6ee', 'wizard', 'stars'],
+      ['Rose Witch', '#ff6fa5', '#b83a72', '#ffffff', 'wizard', 'none'],
+      ['Potion Maker', '#2f9d7a', '#2c2c34', '#9b59ff', 'wizard', 'apron'],
+      ['Cozy Witch', '#c94f3b', '#5a4632', '#f4e3c3', 'beanie', 'scarf'],
+      ['Holiday Magic', '#d9282f', '#2e8b3d', '#ffffff', 'santa', 'stars'],
+      ['Royal Sorceress', '#1f1f2b', '#4a1f8a', '#f2c14e', 'crown', 'cape'],
     ],
   },
   {
@@ -593,6 +596,7 @@ async function loadPictures() {
       const img = new Image();
       img.onload = () => {
         const pic = preparePicture(img);
+        if (pic && ch.fill) pic.fill = ch.fill;
         if (pic && ch.face) pic.face = { x: pic.w * ch.face[0], y: pic.h * ch.face[1], s: pic.h * ch.face[2] };
         if (pic) { pictures.set(ci + '|' + oi + view, pic); cache.clear(); dispatchEvent(new Event('bb-art')); }
       };

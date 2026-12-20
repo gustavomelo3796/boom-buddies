@@ -115,12 +115,14 @@ function arm(a, { sleeve, fore, hand, cuff, short, band, slim }) { // hangs down
   a.add(G.ball, hand, [0, -0.222, 0.012], [0.043, 0.047, 0.043]); a.add(G.blob, hand, [0, -0.205, 0.05], [0.017, 0.022, 0.017]);
 }
 function thigh(l, hex, r = 0.062) { l.add(G.cap(r, 0.09), hex, [0, -0.065, 0]); }
-function shin(l, { leg, shoe, sole, r = 0.057, flare = 0, cuff, boot, band, ribbon, foot = 1 }) { // hangs down from the knee
+function shin(l, { leg, shoe, sole, r = 0.057, flare = 0, cuff, boot, band, ribbon, leafy, stripes, foot = 1 }) { // hangs down from the knee
   l.add(G.cyl(r, r + flare, 0.13), leg, [0, -0.05, 0]); l.add(G.ball, leg, [0, 0.01, 0], [r, r * 0.8, r]);
   if (cuff) l.add(G.cyl(r + flare + 0.012, r + flare + 0.012, 0.03), cuff, [0, -0.095, 0]);
   if (boot) { l.add(G.cyl(0.066, 0.06, 0.1), shoe, [0, -0.06, 0]); l.add(G.ring(0.064, 0.011), boot, [0, -0.012, 0], 1, [Math.PI / 2, 0, 0]); }
   if (band) l.add(G.cyl(r + 0.006, r + 0.006, 0.02), band, [0, -0.04, 0]);
   if (ribbon) for (const q of [-0.4, 0.4]) l.add(G.ring(r + 0.004, 0.009, 18), ribbon, [0, -0.045, 0], 1, [Math.PI / 2, q, 0]);
+  if (stripes) for (const y of [0.03, -0.018, -0.062]) l.add(G.cyl(r + 0.004, r + 0.004, 0.022), stripes, [0, y, 0]);
+  if (leafy) { l.add(G.cyl(0.058, 0.056, 0.08), shoe, [0, -0.065, 0]); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; l.add(G.blob, leafy, [Math.sin(a) * 0.062, -0.028, Math.cos(a) * 0.062], [0.026, 0.034, 0.01], [0.55, a, 0, 'YXZ']); } }
   l.add(G.ball, shoe, [0, -0.105, 0.028 * foot], [0.063 * foot, 0.045, 0.092 * foot]);
   l.add(G.cyl(0.062, 0.064, 0.022), sole || shoe, [0, -0.135, 0.028 * foot], [foot, 1, 1.45 * foot]);
 }
@@ -132,6 +134,26 @@ export function taper(T, pts, radius, N = 28, R = 18) {
   for (let i = 0; i <= N; i++) { const c = path.getPointAt(i / N), r = radius(i / N); for (let j = 0; j <= R; j++) { const k = i * (R + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r).add(c); p.setXYZ(k, v.x, v.y, v.z); } }
   g.computeVertexNormals(); return g;
 }
+
+const on = (az, el, r = R * 1.07) => [Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r]; // a point on the head
+const locks = h => (c, pts, r, end = 0.008) => h.add(taper(T, pts, t => r * (1 - t ** 3) * Math.min(1, 0.45 + t * 2.2) + end, 26, 7), c); // one lock of hair along a few points
+function sideFringe(lock, hair, light) { // big fringe swept to one side from a parting
+  for (let k = 4; k >= 0; k--) { const e = k * 0.14;
+    lock(k % 2 ? light : hair, [on(0.5, 1.04 + e * 0.5), on(0.08, 0.8 + e), on(-0.45, 0.6 + e), on(-0.92, 0.36 + e), on(-1.28, 0.04 + e * 0.8, R * 1.09), on(-1.48, -0.26 + e * 0.5, R * 1.1)], 0.04); }
+  for (let k = 3; k >= 0; k--) { const e = k * 0.15; lock(k % 2 ? light : hair, [on(0.44, 1.06 + e * 0.5), on(0.78, 0.76 + e), on(1.1, 0.42 + e), on(1.34, 0.06 + e * 0.8, R * 1.09), on(1.48, -0.26 + e * 0.5, R * 1.1)], 0.037); }
+}
+function straightHair(lock, under, hair, light, low) { // long, smooth and loose, down to `low`
+  const fall = (a, r, c, size, d) => { const x = Math.sin(a), y = Math.cos(a), at = (q, h) => [x * q * r, h, y * q * r - 0.025 - Math.max(0, 0.05 - h) * 0.1]; lock(c, [at(0.03, 0.225), at(0.17, 0.2), at(0.255, 0.07), at(0.275, -0.06), at(0.272, -0.18), at(0.262, low * 0.8), at(0.245, low - d)], size, 0.022); };
+  for (let k = 0; k < 9; k++) fall(1.6 + k / 8 * (Math.PI * 2 - 3.2), 0.9, under, 0.066, 0);
+  for (let k = 0; k < 17; k++) fall(1.36 + k / 16 * (Math.PI * 2 - 2.72), 1, k % 3 === 1 ? light : hair, 0.047, (k % 2) * 0.006);
+}
+const badge = r => { const g = star(r, 0.016, 0.5); g.rotateX(Math.PI / 2); return g; }; // a star facing forward
+function moon(r) { // a crescent
+  const c = new T.Shape(); c.absarc(0, 0, r, 0.7, Math.PI * 2 - 0.7, false); c.absarc(r * 0.5, 0, r * 0.7, Math.PI * 2 - 1.18, 1.18, true);
+  return new T.ExtrudeGeometry(c, { depth: r * 0.3, bevelEnabled: true, bevelSize: r * 0.08, bevelThickness: r * 0.08, bevelSegments: 1, curveSegments: 10 });
+}
+const GIRL = { nose: '#ffc3b0', noseSize: 0.026 }, SKIN = '#ffdac6', sweet = (eye, eyeLight, brow) => ({ eye, eyeLight, brow, browW: 14, lashes: true, smile: true, cheek: 'rgba(255,105,125,.75)' });
+function neckline(b, strap) { b.add(G.ball, SKIN, [0, 0.56, 0.018], [0.074, 0.044, 0.073]).add(G.cyl(0.038, 0.042, 0.06), SKIN, [0, 0.58, 0]); if (strap) b.both(G.cap(0.008, 0.05), strap, [0.062, 0.55, 0.064], 1, [-0.5, 0, -0.2]); }
 
 // ---------- the cast ----------
 const CAST = {
@@ -156,55 +178,64 @@ const CAST = {
     return { arm: { sleeve: jacket, hand: '#ffd9bd', cuff: jacket }, thigh: [legs], shin: { leg: legs, shoe, cuff: legs, flare: 0.006 },
       face: { eye: '#3d1d0d', eyeLight: '#8a4c22', brow: '#4a2513', lashes: true } };
   },
-  nova(o, m) {
-    const suit = o === 1 ? '#f5822c' : '#f3f6fb', trim = o === 1 ? '#ffffff' : '#3f9be6', boot = o === 1 ? '#ffffff' : '#c3ccd8', hair = '#ee5a22';
-    headBase(m.head, '#ffdcc6', { ears: false });
-    hairCap(m.head, hair, { r: 1.06 });
-    fringe(m.head, hair, [[-0.1, 0.17, 0.175, 0.15, 0.065, 0.06, 0.5], [0.13, 0.15, 0.17, 0.09, 0.06, 0.055, -0.75], [-0.2, 0.05, 0.1, 0.045, 0.12, 0.07]]);
-    chain(m.head, hair, [[0.02, 0.27, -0.14], [0.14, 0.41, -0.2], [0.29, 0.38, -0.24], [0.33, 0.2, -0.27], [0.4, 0.1, -0.27]], 20, 0.082, 0.036, G.ball);
-    m.head.add(new T.SphereGeometry(R * 1.3, 26, 16, 0, 6.2832, 0, 1.5), '#f3f6fb', [0, 0, -0.01], 1, [-Math.PI / 2, 0, 0]); // helmet shell behind the head
-    m.head.add(G.ring(R * 1.3, 0.022, 36), '#f3f6fb', [0, 0, 0.012]);
-    m.head.both(G.cyl(0.07, 0.07, 0.04), trim, [R * 1.3, -0.01, -0.02], 1, [0, 0, Math.PI / 2]);
-    torso(m.body, suit, { waist: 0.14, hem: 0.15 });
-    m.body.add(G.ring(0.125, 0.026), trim, [0, 0.565, 0], 1, [Math.PI / 2, 0, 0]); m.body.add(G.cyl(0.152, 0.152, 0.03), '#b9c3d1', [0, 0.325, 0], [1, 1, 0.84]);
-    m.body.add(G.box, '#ffd255', [0, 0.45, 0.112], [0.1, 0.066, 0.02]); m.body.add(G.box, '#2f7fd0', [0, 0.45, 0.118], [0.082, 0.05, 0.02]); m.body.add(G.blob, '#62e08a', [-0.02, 0.45, 0.13], 0.014); m.body.add(G.blob, '#ff6a5a', [0.022, 0.45, 0.13], 0.011);
-    m.body.add(G.box, '#dfe5ee', [0, 0.45, -0.14], [0.2, 0.2, 0.09]);
-    return { arm: { sleeve: suit, hand: '#f7f9fd', cuff: trim, band: o === 1 ? '#ffd9b5' : '#c3ccd8' }, thigh: [suit], shin: { leg: suit, shoe: boot, sole: '#8f9aab', band: trim, r: 0.06 }, glass: true,
-      face: { eye: '#1f7a2a', eyeLight: '#6fe05e', brow: '#a53c12', lashes: true, freckles: true } };
+  lila(o, m) { // fairy: one long red braid, flower crown, petal dress, see-through wings, leaf boots
+    const hair = ['#d8281c', '#b91a14'], light = ['#ee4630', '#cf2a1c'], mint = ['#7fdca6', '#a9efc6'], leaf = '#46bf5c', petal = ['#ffd21f', '#ffe867'];
+    headBase(m.head, SKIN, GIRL); hairCap(m.head, ['#b91a14', '#d8281c'], { r: 1.07 });
+    const lock = locks(m.head);
+    for (let k = 0; k < 15; k++) { const a = 1.42 + k / 14 * 3.3, b = a + (4.45 - a) * 0.5; lock(k % 3 === 1 ? light : hair, [on(a, 1.35), on(a, 0.75, R * 1.09), on(a, 0.15, R * 1.11), on(b, -0.35, R * 1.08), [-0.2, -0.135, 0.0]], 0.05, 0.014); } // all swept over to the braid
+    sideFringe(lock, hair, light);
+    for (let k = 0; k < 6; k++) for (const q of [-1, 1]) { const t = k / 5, w = 0.06 - t * 0.014; m.head.add(G.ball, q > 0 ? hair : light, [-0.235 - Math.sin(t * 2.6) * 0.02 + q * w * 0.5, -0.12 - t * 0.265 - (q > 0 ? 0.026 : 0), 0.075 + t * 0.035], [w * 0.92, w * 0.72, w], [0, 0, q * 0.7]); }
+    m.head.add(G.cyl(0.028, 0.028, 0.024), leaf, [-0.245, -0.43, 0.11]); lock(hair, [[-0.245, -0.43, 0.11], [-0.25, -0.475, 0.115], [-0.235, -0.525, 0.12]], 0.044, 0.004);
+    m.head.add(new T.TorusGeometry(R * 1.17, 0.014, 6, 30, Math.PI), leaf, [0, 0, 0.0], [1, 1, 1.4], [0.06, 0, 0]);
+    const tint = ['#ff6fae', '#38c3e8', '#ff8a3c', '#ffd21f', '#c98bf2', '#ff6fae', '#a6e34a'];
+    for (let k = 0; k < 7; k++) { const a = Math.PI * (0.14 + k / 6 * 0.72), big = k === 3 ? 1.25 : 1, x = Math.cos(a) * 0.307, y = Math.sin(a) * 0.307, z = 0.035;
+      for (let n = 0; n < 5; n++) { const u = n / 5 * 6.283 + 0.3; m.head.add(G.blob, tint[k], [x + Math.cos(u) * 0.029 * big, y + Math.sin(u) * 0.029 * big, z], [0.023 * big, 0.023 * big, 0.014]); }
+      m.head.add(G.blob, k === 3 ? '#ff9a2e' : '#ffe14d', [x, y, z + 0.011], [0.016 * big, 0.016 * big, 0.012]);
+      if (k < 6) { const b = a + Math.PI * 0.06; m.head.add(G.blob, leaf, [Math.cos(b) * 0.325, Math.sin(b) * 0.325, z - 0.012], [0.014, 0.034, 0.01], [0, 0, b - Math.PI / 2]); } }
+    torso(m.body, mint, { top: 0.102, waist: 0.094, hem: 0.12, low: 0.3 }); neckline(m.body, '#7fdca6');
+    for (let k = 0; k < 3; k++) m.body.both(G.blob, petal, [0.128 + k * 0.016, 0.535 - k * 0.012, 0.035 - k * 0.035], [0.042, 0.018, 0.03], [0, 0, -0.5]);
+    m.body.add(G.cyl(0.098, 0.105, 0.028), leaf, [0, 0.388, 0], [1, 1, 0.84]);
+    const bloom = (n, r, y, drop, c, ph, point) => m.body.add(surface((u, v) => { const e = Math.abs(Math.cos(u * n / 2 + ph)), w = point ? e : Math.sqrt(e), q = 0.08 + (r - 0.08) * v * (0.86 + 0.14 * w); return [Math.sin(u) * q, y - drop * v ** 1.5 * (0.6 + 0.4 * w) + 0.01 * v * w, Math.cos(u) * q * 0.95]; }, n * 10, 5), c); // a flower turned upside down
+    bloom(8, 0.215, 0.365, 0.125, ['#8fe6b4', '#bff5d5'], 0.8); bloom(8, 0.235, 0.378, 0.11, petal, 0); bloom(9, 0.155, 0.39, 0.05, ['#46bf5c', '#86e08f'], 0.4, true);
+    return { out: 0.36, wings: true, arm: { sleeve: SKIN, hand: SKIN, slim: 0.84 }, thigh: [SKIN, 0.052], hips: '#ffe15a', shin: { leg: SKIN, shoe: ['#35ad4d', '#69d676'], sole: '#2b8f3f', r: 0.047, foot: 0.96, leafy: ['#35ad4d', '#8be88f'] }, face: sweet('#157a2b', '#6fe650', '#a3301a') };
   },
-  dakota(o, m) {
-    const hair = '#8c431d', hat = '#93572b', shirt = '#f5811f', vest = '#5b3119';
-    headBase(m.head, '#ffd2ae');
-    hairCap(m.head, hair, { r: 1.06 });
-    fringe(m.head, hair, [[-0.09, 0.175, 0.17, 0.14, 0.055, 0.06, 0.45], [0.12, 0.165, 0.17, 0.1, 0.055, 0.06, -0.6]]);
-    for (const s of [-1, 1]) {
-      chain(m.head, hair, [[s * 0.21, -0.08, -0.06], [s * 0.27, -0.2, -0.01], [s * 0.26, -0.33, 0.03]], 6, 0.058, 0.044);
-      m.head.add(G.cyl(0.036, 0.036, 0.026), '#5fd3b4', [s * 0.26, -0.362, 0.034]); m.head.add(G.blob, hair, [s * 0.262, -0.405, 0.036], [0.042, 0.052, 0.042]);
-    }
-    // cowboy hat: wide brim curled up at the sides
-    const brim = (r0, r1, y) => surface((u, v) => { const r = r0 + (r1 - r0) * v, x = Math.sin(u) * r * 1.12, z = Math.cos(u) * r; return [x, y + Math.pow(Math.abs(x) / r1, 2.6) * 0.13 * v - Math.cos(u) * Math.cos(u) * 0.02 * v, z]; });
-    m.head.add(brim(0.13, 0.4, 0), hat, [0, 0.175, -0.03], 1, [-0.1, 0, 0]); m.head.add(brim(0.385, 0.405, 0.004), '#5e3416', [0, 0.175, -0.03], 1, [-0.1, 0, 0]);
-    m.head.add(G.cyl(0.155, 0.215, 0.17), hat, [0, 0.262, -0.045], [1, 1, 1.05], [-0.1, 0, 0]); m.head.both(G.ball, hat, [0.065, 0.35, -0.052], [0.098, 0.05, 0.15]); m.head.add(G.cyl(0.212, 0.219, 0.035), '#5e3416', [0, 0.2, -0.038], [1, 1, 1.05], [-0.1, 0, 0]);
-    torso(m.body, shirt, { waist: 0.125, hem: 0.13, low: 0.285 });
-    m.body.both(G.ball, vest, [0.082, 0.43, 0.012], [0.07, 0.115, 0.108]); m.body.add(G.ball, vest, [0, 0.43, -0.045], [0.13, 0.118, 0.075]);
-    m.body.both(G.ball, shirt, [0.045, 0.55, 0.075], [0.045, 0.02, 0.035], [0.4, 0, 0.5]); buttons(m.body, '#ffffff', [0], [0.39, 0.45, 0.505], 0.112, 0.012);
-    m.body.add(G.cyl(0.137, 0.137, 0.036), '#7a4520', [0, 0.305, 0], [1, 1, 0.85]); m.body.add(G.ball, '#ffd04a', [0, 0.305, 0.118], [0.036, 0.028, 0.014]);
-    return { arm: { sleeve: shirt, hand: '#ffd2ae', cuff: '#d96410' }, thigh: ['#3f6cab'], hips: '#3f6cab', shin: { leg: '#3f6cab', shoe: '#8a4a20', sole: '#4f2a12', boot: '#b3713a' },
-      face: { eye: '#2c7a24', eyeLight: '#7ddb55', brow: '#6a2f12', lashes: true } };
+  roxy(o, m) { // pop star: long straight blonde hair, star clip, sparkling blue dress, headset microphone, dark blue boots
+    const hair = ['#e9a92c', '#f7c750'], light = ['#f5bd42', '#ffdd7c'], blue = ['#1257e0', '#2f8dff'], navy = ['#16265e', '#26408f'];
+    headBase(m.head, SKIN, GIRL); hairCap(m.head, ['#e0a02a', '#f2bd45'], { r: 1.07 });
+    const lock = locks(m.head); straightHair(lock, ['#cf8c1e', '#dd9d2c'], hair, light, -0.36);
+    for (const q of [-1, 1]) lock(light, [[q * 0.235, 0.08, 0.06], [q * 0.262, -0.02, 0.07], [q * 0.262, -0.14, 0.07], [q * 0.25, -0.24, 0.06], [q * 0.235, -0.32, 0.05]], 0.044, 0.014);
+    sideFringe(lock, hair, light);
+    m.head.add(badge(0.082), '#ffe02e', [0.19, 0.2, 0.17], 1, [-0.45, 0.65, -0.2, 'YXZ']);
+    m.head.add(G.cyl(0.044, 0.044, 0.04), '#1b1c26', [-0.298, -0.03, 0.075], 1, [0, 0, Math.PI / 2]); m.head.add(G.cyl(0.026, 0.026, 0.046), '#4a4e63', [-0.302, -0.03, 0.075], 1, [0, 0, Math.PI / 2]); // headset microphone
+    m.head.add(taper(T, [[-0.298, -0.05, 0.09], [-0.27, -0.11, 0.16], [-0.2, -0.135, 0.215], [-0.125, -0.13, 0.25]], () => 0.007, 14, 6), '#1b1c26'); m.head.add(G.ball, '#1b1c26', [-0.118, -0.128, 0.256], 0.023);
+    torso(m.body, blue, { top: 0.102, waist: 0.094, hem: 0.12, low: 0.3 }); neckline(m.body, '#2f8dff');
+    m.body.add(G.cyl(0.097, 0.103, 0.026), '#0f45bd', [0, 0.388, 0], [1, 1, 0.84]);
+    const skirt = (u, v) => { const q = 0.085 + 0.125 * v + 0.009 * v * Math.cos(u * 12); return [Math.sin(u) * q, 0.382 - 0.12 * v ** 1.3, Math.cos(u) * q * 0.95]; };
+    m.body.add(surface(skirt, 84, 4), blue);
+    const bit = new T.OctahedronGeometry(1); // sequins catching the light
+    for (let k = 0; k < 90; k++) { const u = k * 2.39996, v = 0.12 + 0.86 * Math.sqrt(rand(k, 3)), [x, y, z] = skirt(u, v); m.body.add(bit, ['#8fd0ff', '#ffffff', '#4aa6ff'][k % 3], [x * 1.02, y + 0.003, z * 1.02], 0.0075); }
+    for (let k = 0; k < 46; k++) { const u = k * 2.39996, t = rand(k, 5), y = 0.41 + t * 0.105, q = 0.0955 + t * 0.006; m.body.add(bit, ['#8fd0ff', '#ffffff', '#4aa6ff'][k % 3], [Math.sin(u) * q, y, Math.cos(u) * q * 0.84], 0.007); }
+    return { out: 0.3, arm: { sleeve: SKIN, hand: SKIN, slim: 0.84 }, thigh: [SKIN, 0.052], hips: '#1257e0', shin: { leg: navy, shoe: navy, sole: '#0e1a45', boot: '#3b5bc0', r: 0.05, foot: 0.96 }, face: sweet('#0d5fc9', '#4fc8ff', '#c98a25') };
   },
-  zuri(o, m) {
-    const hair = '#a45ce8';
-    headBase(m.head, '#ffd9c4', { ears: false });
-    m.head.add(new T.SphereGeometry(1, 26, 20), hair, [0, 0.08, -0.085], [0.32, 0.315, 0.285]); // one big soft cloud of hair
-    for (let k = 0; k < 34; k++) { const y = 1 - (k + 0.5) / 34 * 1.75, a = k * 2.39996, r = Math.sqrt(Math.max(0, 1 - y * y)), z = Math.cos(a) * r; if (z < 0.45) m.head.add(G.blob, k % 3 ? hair : '#b170f0', [Math.sin(a) * r * 0.285, 0.08 + y * 0.28, z * 0.25 - 0.085], 0.088); }
-    for (let k = 0; k < 9; k++) { const a = -1.15 + k / 8 * 2.3; m.head.add(G.ball, k % 2 ? '#b170f0' : hair, [Math.sin(a) * 0.24, 0.165 + Math.cos(a) * 0.05, Math.cos(a) * 0.175 + 0.01], [0.085, 0.078, 0.075]); }
-    m.head.add(new T.TorusGeometry(0.335, 0.021, 10, 30, Math.PI), '#ffd23a', [0, 0.0, 0.045], [1.09, 1.32, 1.2]);
-    m.head.both(G.cyl(0.092, 0.092, 0.06), '#26242e', [0.31, -0.01, 0.045], 1, [0, 0, Math.PI / 2]); m.head.both(G.cyl(0.088, 0.095, 0.05), '#ffd23a', [0.36, -0.01, 0.045], 1, [0, 0, -Math.PI / 2]);
-    torso(m.body, '#9a4ff0', { waist: 0.125, hem: 0.135, low: 0.31 });
-    m.body.add(starFlat(0.06), '#ffd63a', [0, 0.45, 0.1], 1, [Math.PI / 2, 0, 0]);
-    m.body.add(G.ring(0.075, 0.014), '#8238d8', [0, 0.565, 0.005], 1, [Math.PI / 2, 0, 0]);
-    return { arm: { sleeve: '#9a4ff0', short: true, fore: '#ffd9c4', hand: '#ffd9c4' }, thigh: ['#2b2a33'], hips: '#2b2a33', shin: { leg: '#2b2a33', flare: 0.022, shoe: '#ffcf33', sole: '#ffffff' },
-      face: { eye: '#5a1fae', eyeLight: '#b77bff', brow: '#4b2a4a', lashes: true } };
+  luna(o, m) { // little witch: long straight black hair, moon clip, floppy hat and dress with gold stars, striped socks
+    const hair = ['#17161f', '#262532'], light = ['#22212d', '#3a394b'], robe = ['#5a24b8', '#7c3fe0'], gold = '#ffd130', white = '#f6f1ff';
+    headBase(m.head, SKIN, GIRL); hairCap(m.head, '#1b1a24', { r: 1.07 });
+    const lock = locks(m.head); straightHair(lock, '#121119', hair, light, -0.38);
+    for (const q of [-1, 1]) lock(hair, [[q * 0.235, 0.08, 0.06], [q * 0.262, -0.02, 0.07], [q * 0.262, -0.14, 0.07], [q * 0.252, -0.24, 0.06], [q * 0.24, -0.35, 0.05]], 0.044, 0.016);
+    for (let k = 0; k < 9; k++) { const a = -0.98 + k / 8 * 1.96; lock(k % 2 ? light : hair, [on(a * 0.6, 1.05), on(a * 0.9, 0.82, R * 1.1), on(a, 0.58, R * 1.1), on(a, 0.37, R * 1.08)], 0.036, 0.016); } // straight fringe
+    m.head.add(moon(0.058), gold, [-0.25, 0.1, 0.135], 1, [-0.1, -0.95, 0.25]);
+    const tilt = [-0.16, 0, 0]; // hat: a wide soft brim and a tip that flops over
+    const brim = (from, up) => surface((u, w) => { const v = from + (1 - from) * w, q = 0.16 + 0.235 * v; return [Math.sin(u) * q, up - 0.03 * v * v + 0.018 * v * Math.sin(u * 2 + 0.8), Math.cos(u) * q * 0.96]; }, 48, from ? 1 : 4);
+    m.head.add(brim(0, 0), robe, [0, 0.232, -0.04], 1, tilt).add(brim(0.93, 0.004), '#9a66f2', [0, 0.232, -0.04], 1, tilt);
+    m.head.add(taper(T, [[0, 0.212, -0.04], [0, 0.3, -0.058], [0.01, 0.385, -0.075], [0.05, 0.46, -0.08], [0.125, 0.485, -0.07], [0.18, 0.435, -0.055]], t => 0.238 * (1 - t) ** 0.85 + 0.014, 26, 18), robe);
+    m.head.add(G.cyl(0.226, 0.256, 0.046), '#3f1690', [0, 0.25, -0.046], 1, tilt);
+    for (const [x, y, z, r, rx, ry, rz] of [[-0.082, 0.335, 0.132, 0.04, -0.5, -0.4, 0.2], [0.085, 0.362, 0.108, 0.036, -0.5, 0.45, -0.2], [0.018, 0.425, 0.09, 0.028, -0.6, 0, 0.1], [0.02, 0.34, -0.272, 0.04, -0.4, Math.PI, 0], [-0.196, 0.335, -0.065, 0.034, -0.62, -1.57, 0.2], [0.2, 0.335, -0.065, 0.034, -0.62, 1.57, 0.2]]) m.head.add(badge(r), gold, [x, y, z], 1, [rx, ry, rz, 'YXZ']);
+    torso(m.body, robe, { top: 0.104, waist: 0.094, hem: 0.12, low: 0.3 }); neckline(m.body, '#7c3fe0');
+    m.body.add(G.cyl(0.098, 0.104, 0.03), '#3f1690', [0, 0.388, 0], [1, 1, 0.84]); m.body.both(badge(0.024), gold, [0.034, 0.478, 0.084], 1, [-0.1, 0.3, 0]);
+    const skirt = (u, v) => { const q = 0.085 + 0.14 * v + 0.01 * v * Math.cos(u * 10); return [Math.sin(u) * q, 0.382 - 0.125 * v ** 1.3, Math.cos(u) * q * 0.95]; };
+    m.body.add(surface(skirt, 80, 4), robe);
+    for (let k = 0; k < 7; k++) { const u = (k + 0.5) / 7 * 6.283, [x, y, z] = skirt(u, 0.68); m.body.add(badge(0.027), gold, [x * 1.03, y + 0.006, z * 1.03], 1, [-0.75, u, 0, 'YXZ']); }
+    return { out: 0.3, arm: { sleeve: robe, hand: SKIN, cuff: '#7c3fe0', slim: 0.88 }, thigh: [white, 0.05], hips: '#5a24b8', shin: { leg: white, shoe: ['#42179a', '#6a30cc'], sole: '#2c0d6e', r: 0.048, foot: 0.96, stripes: '#6a30cc' }, face: sweet('#667085', '#d3dce8', '#22212d') };
   },
   marco(o, m) {
     const hair = '#3a2013', coat = '#2f69da', gold = '#f6c440', black = '#25242c';
@@ -263,8 +294,7 @@ const CAST = {
     const under = ['#6e4220', '#5f381b'], hair = ['#8f5829', '#74441f'], light = ['#a3682f', '#825026'];
     headBase(m.head, skin, { nose: '#ffc3b0', noseSize: 0.026 });
     hairCap(m.head, ['#7a4a23', '#8a5529'], { r: 1.07 });
-    const on = (az, el, r = R * 1.07) => [Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r]; // a point on the head
-    const lock = (c, pts, r, end = 0.008) => m.head.add(taper(T, pts, t => r * (1 - t ** 3) * Math.min(1, 0.45 + t * 2.2) + end, 26, 7), c);
+    const lock = locks(m.head);
     const fall = (a, r, c, size, len, curl) => { // one lock from the crown down over the back: soft waves, the end flicks outwards
       const x = Math.sin(a), y = Math.cos(a), w = (x > 0 ? -1 : 1) * curl, at = (q, h, t = 0) => [x * q * r + y * t, h, y * q * r - 0.025 - Math.max(0, 0.05 - h) * 0.1 - x * t];
       lock(c, [at(0.03, 0.225), at(0.17, 0.2), at(0.258, 0.07), at(0.292, -0.02, -w * 0.7), at(0.272, -0.09, w), at(0.3, -0.17 - len * 0.5, -w), at(0.292, -0.24 - len, w * 0.7), at(0.308, -0.292 - len), at(0.35, -0.304 - len), at(0.382, -0.278 - len)], size);
@@ -273,9 +303,7 @@ const CAST = {
     for (let k = 0; k < 17; k++) fall(1.4 + k / 16 * (Math.PI * 2 - 2.8), 1, k % 3 === 1 ? light : hair, 0.048, (k * 7 % 5) * 0.006, 0.032);
     for (const q of [-1, 1]) { lock(light, [[q * 0.23, 0.08, 0.06], [q * 0.262, -0.02, 0.075], [q * 0.25, -0.1, 0.08], [q * 0.285, -0.18, 0.07], [q * 0.262, -0.25, 0.06], [q * 0.22, -0.275, 0.05]], 0.052, 0.016); lock(under, [[q * 0.2, 0.04, 0.03], [q * 0.22, -0.1, 0.03], [q * 0.22, -0.2, 0.02], [q * 0.2, -0.27, 0.02]], 0.06, 0.02); } // full curls beside the face
     for (const q of [-1, 1]) lock(hair, [[q * 0.2, 0.12, 0.0], [q * 0.275, 0.02, 0.02], [q * 0.3, -0.06, 0.03], [q * 0.345, -0.1, 0.03], [q * 0.385, -0.08, 0.03], [q * 0.385, -0.045, 0.03]], 0.04); // a curl flicking out at each side
-    for (let k = 4; k >= 0; k--) { const e = k * 0.14; // big fringe swept to one side from a parting
-      lock(k % 2 ? light : hair, [on(0.5, 1.04 + e * 0.5), on(0.08, 0.8 + e), on(-0.45, 0.6 + e), on(-0.92, 0.36 + e), on(-1.28, 0.04 + e * 0.8, R * 1.09), on(-1.48, -0.26 + e * 0.5, R * 1.1)], 0.04); }
-    for (let k = 3; k >= 0; k--) { const e = k * 0.15; lock(k % 2 ? light : hair, [on(0.44, 1.06 + e * 0.5), on(0.78, 0.76 + e), on(1.1, 0.42 + e), on(1.34, 0.06 + e * 0.8, R * 1.09), on(1.48, -0.26 + e * 0.5, R * 1.1)], 0.037); }
+    sideFringe(lock, hair, light);
     m.head.add(new T.TorusGeometry(R * 1.2, 0.016, 8, 34, Math.PI), bow, [0, 0, -0.016], [1, 1, 1.4], [-0.12, 0, 0]); // hair band
     for (const q of [-1, 1]) m.head.add(G.ball, bow, [q * 0.094, 0.342, -0.02], [0.092, 0.072, 0.046], [0, q * -0.25, q * 0.3]).add(G.ball, satin, [q * 0.09, 0.34, 0.011], [0.054, 0.032, 0.022], [0, q * -0.25, q * 0.3]).add(G.cap(0.012, 0.05), '#ffd0ee', [q * 0.1, 0.378, 0.012], 1, [0.2, 0, q * -1.25]); // big satin bow with a shine
     m.head.add(G.ball, ['#f065bd', '#ffa8de'], [0, 0.326, 0.008], [0.034, 0.038, 0.034]);
@@ -308,9 +336,18 @@ export function makePerson(three, id, outfit) {
   const open = paintFace(d.face, false), shut = paintFace(d.face, true);
   const fm = new T.MeshPhongMaterial({ map: open, transparent: true, shininess: 20, specular: '#1a1a1a' }); forward(fm);
   const face = new T.Mesh(faceGeometry(), fm); face.renderOrder = 3; hat.add(face);
-  if (d.glass) {
-    const gm = new T.MeshPhongMaterial({ color: '#cfeaff', transparent: true, opacity: 0.16, shininess: 120, specular: '#ffffff', depthWrite: false }); forward(gm);
-    const gl = new T.Mesh(new T.SphereGeometry(R * 1.3, 24, 16), gm); gl.renderOrder = 4; hat.add(gl);
+  const wings = [];
+  let film = null;
+  if (d.wings) { // see-through wings with a pearly rim and a few sparkles
+    film = new T.MeshPhongMaterial({ color: '#d9fbff', transparent: true, opacity: 0.42, shininess: 120, specular: '#ffffff', depthWrite: false, side: T.DoubleSide }); forward(film);
+    for (const q of [-1, 1]) {
+      const g = new T.Group(), rim = maker(), glassy = maker(); g.position.set(q * 0.035, 0.47, -0.115); g.scale.setScalar(1.28); chest.add(g); wings.push(g);
+      for (const [x, y, rx, ry, a] of [[0.2, 0.15, 0.085, 0.215, -0.85], [0.215, 0.015, 0.06, 0.17, -1.4], [0.14, -0.1, 0.052, 0.13, -2.2]]) {
+        glassy.add(new T.CircleGeometry(1, 22), '#ffffff', [q * x, y, 0], [rx, ry, 1], [0, 0, q * a]); rim.add(new T.TorusGeometry(1, 0.07, 5, 26), '#f4e9ff', [q * x, y, 0], [rx, ry, 0.12], [0, 0, q * a]);
+        for (let n = 0; n < 3; n++) rim.add(G.blob, '#ffffff', [q * (x + (n - 1) * 0.055), y + (n - 1) * 0.02 + (n % 2) * 0.02, 0], [0.008, 0.008, 0.006]);
+      }
+      mesh(rim, g); const f2 = new T.Mesh(merge(glassy.list), film); f2.renderOrder = 4; g.add(f2);
+    }
   }
   const limbs = { arms: [], legs: [], knees: [] };
   for (const s of [-1, 1]) {
@@ -322,7 +359,7 @@ export function makePerson(three, id, outfit) {
   const gun = new T.Group(), gm = maker(); gm.add(G.box, '#ff5f9e', [0, 0.03, 0.06], [0.06, 0.07, 0.2]); gm.add(G.cyl(0.03, 0.036, 0.12), '#4fdcff', [0, 0.035, 0.2], 1, [Math.PI / 2, 0, 0]); gm.add(G.box, '#ffd23a', [0, -0.035, 0.01], [0.045, 0.09, 0.05]); gm.add(G.ball, '#b8f4ff', [0, 0.085, 0.05], 0.038);
   mesh(gm, gun); gun.position.set(0, -0.235, 0.02); gun.rotation.x = Math.PI / 2; gun.visible = false; limbs.arms[0].add(gun);
   root.scale.setScalar(FIGURE); root.visible = false;
-  return { root, lean, yaw, body, chest, head, hat, face, gun, ...limbs, mats: [skin, fm], open, shut, out: d.out || 0, a: null, blink: Math.random() * 3 };
+  return { root, lean, yaw, body, chest, head, hat, face, gun, ...limbs, wings, mats: film ? [skin, fm, film] : [skin, fm], open, shut, out: d.out || 0, a: null, blink: Math.random() * 3 };
 }
 
 // Figures lean back over the block behind them; counting them as slightly nearer keeps that block from cutting into a hat.
@@ -382,6 +419,7 @@ export function posePerson(f, p, time, cheer, ride = null) {
   f.yaw.rotation.y = a.yaw + spin; f.body.position.set(0, up + fall * 0.1, 0); f.body.rotation.set(-fall * 1.35, 0, roll); f.body.scale.set(sxz, sy, sxz);
   f.chest.rotation.set(lean, twist, 0); f.chest.position.set(0, HIP - HIP * Math.cos(lean), -HIP * Math.sin(lean)); f.head.rotation.set(nod - lean * 0.75 + br * 0.015, -twist * 0.8 + head, -roll * 0.6);
   for (let n = 0; n < 2; n++) { const s = n ? 1 : -1; f.legs[n].rotation.set(L[n].a, 0, sit ? s * 1.05 : skate ? s * 0.5 : 0); f.knees[n].rotation.x = L[n].k; f.arms[n].rotation.set(A[n].x, 0, s * (A[n].z + (p.alive && !gun && !cheer && !sit && !skate && !act ? f.out : 0))); }
+  for (const [n, w] of f.wings.entries()) w.rotation.y = (n ? 1 : -1) * (0.28 + Math.sin(time * (m > 0.2 || p.jump ? 22 : 5)) * (m > 0.2 || p.jump ? 0.3 : 0.14)); // fluttering
   f.gun.visible = gun && p.alive;
   if (time > f.blink + 0.13) f.blink = time + 1.6 + Math.random() * 3;
   const shut = !p.alive || (time >= f.blink && time < f.blink + 0.13), tx = shut ? f.shut : f.open; if (f.mats[1].map !== tx) f.mats[1].map = tx;
