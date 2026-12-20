@@ -137,11 +137,11 @@ When you put a picture in the right folder, the game uses it automatically. Any 
 
 ## 8. Bella — the Ballerina (folder `bella`)
 
-**Base prompt:** A graceful cheerful young woman ballerina with long blonde balayage hair (dark ash-brown roots at the parting melting into bright creamy blonde lengths, bright blonde face-framing strands, big loose beachy waves, falling over both shoulders), light skin with rosy cheeks, blue eyes.
+**Base prompt:** A graceful cheerful young woman ballerina with light caramel brown wavy hair down to the chest with curled ends and a big side-swept fringe, light skin with rosy cheeks, light brown eyes.
 
 | # | Outfit | Outfit text |
 |---|---|---|
-| 1 | Prima Ballerina | pink ballerina outfit: pink long-sleeved ballet bodice with a small satin bow, layered fluffy pink tulle tutu skirt, light pink tights, pink ballet slippers with ribbons around the ankles, a small pink satin bow in the hair |
+| 1 | Prima Ballerina | pink ballerina outfit: pink long-sleeved ballet bodice with a small satin bow, layered fluffy pink tulle tutu skirt, light pink tights, pink ballet slippers with ribbons around the ankles, a big pink satin bow on a pink hair band on top of the head |
 | 2 | White Swan | white swan ballerina outfit with soft feather details, white tutu, white tights, white ballet slippers, small silver tiara |
 | 3 | Lavender Dream | lavender ballerina outfit with tiny sparkles, lavender tutu, white tights, lavender ballet slippers, flower crown |
 | 4 | Snowflake | sky blue ballerina outfit with snowflake details, blue tutu, white tights, white ballet slippers, small crystal tiara |

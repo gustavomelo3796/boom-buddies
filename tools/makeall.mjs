@@ -83,8 +83,8 @@ const CHARS = {
     'green-and-black striped shirt, black pants, yellow beanie, no mask',
   ]],
   // Replaced Sprout the monster (user decision).
-  bella: ['A graceful cheerful young woman ballerina with long blonde balayage hair (dark ash-brown roots at the parting melting into bright creamy blonde lengths, bright blonde face-framing strands, big loose beachy waves, falling over both shoulders), light skin with rosy cheeks, blue eyes', [
-    'pink ballerina outfit: pink long-sleeved ballet bodice with a small satin bow, layered fluffy pink tulle tutu skirt, light pink tights, pink ballet slippers with ribbons around the ankles, a small pink satin bow in the hair',
+  bella: ['A graceful cheerful young woman ballerina with light caramel brown wavy hair down to the chest with curled ends and a big side-swept fringe, light skin with rosy cheeks, light brown eyes', [
+    'pink ballerina outfit: pink long-sleeved ballet bodice with a small satin bow, layered fluffy pink tulle tutu skirt, light pink tights, pink ballet slippers with ribbons around the ankles, a big pink satin bow on a pink hair band on top of the head',
     'white swan ballerina outfit with soft feather details, white tutu, white tights, white ballet slippers, small silver tiara',
     'lavender ballerina outfit with tiny sparkles, lavender tutu, white tights, lavender ballet slippers, flower crown',
     'sky blue ballerina outfit with snowflake details, blue tutu, white tights, white ballet slippers, small crystal tiara',

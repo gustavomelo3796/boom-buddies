@@ -258,38 +258,33 @@ const CAST = {
     return { arm: { sleeve: black, hand: '#ffd6b6', cuff: '#33343f' }, thigh: [black], shin: { leg: black, shoe: '#1b1b22', band: '#3a3c49' },
       face: { eye: '#145fd0', eyeLight: '#6fc2ff', brow: '#17141c', browW: 22, angry: true, mask: '#202029' } };
   },
-  bella(o, m) { // ballerina: long wavy balayage hair (user reference), satin bow, light tutu and slippers
-    const skin = '#ffdac6', top = ['#f283b7', '#fba9cf'], satin = '#ee5f9f', bow = ['#f0669f', '#ff9cc6'], tights = ['#ffc9da', '#ffe2ea'];
-    // balayage: brown roots that melt into blonde, bright pieces around the face
-    const root = '#6b4a35', under = ['#a8744a', '#5d3f2d'], mix = [['#f3cf86', '#7a543a'], ['#ffe6ac', '#b58552'], ['#d9a763', '#6b4a35'], ['#ffedc0', '#d3a66c']], bright = ['#fff1cb', '#dfb376'];
+  bella(o, m) { // ballerina: light brown wavy hair with a side fringe, hair band with a big satin bow, light tutu and slippers
+    const skin = '#ffdac6', top = ['#f283b7', '#fba9cf'], satin = '#ee5f9f', bow = ['#f0669f', '#ffa3cb'], tights = ['#ffc9da', '#ffe2ea'];
+    const under = ['#aa754c', '#9c6a43'], hair = ['#cf9868', '#b98256'], light = ['#e0af80', '#c58d60'];
     headBase(m.head, skin, { nose: '#ffc3b0', noseSize: 0.026 });
-    hairCap(m.head, [ '#8a6042', root], { r: 1.06, back: 0.98, len: 1.8 });
+    hairCap(m.head, ['#b57d50', '#c48c5e'], { r: 1.07 });
     const on = (az, el, r = R * 1.07) => [Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r]; // a point on the head
     const lock = (c, pts, r, end = 0.008) => m.head.add(taper(T, pts, t => r * (1 - t ** 3) * Math.min(1, 0.45 + t * 2.2) + end, 26, 7), c);
-    const fall = (a, r, c, size, len, curl) => { // one long lock from the parting down over the back, in big loose waves
+    const fall = (a, r, c, size, len, curl) => { // one lock from the crown down over the back: soft waves, the end flicks outwards
       const x = Math.sin(a), y = Math.cos(a), w = (x > 0 ? -1 : 1) * curl, at = (q, h, t = 0) => [x * q * r + y * t, h, y * q * r - 0.025 - Math.max(0, 0.05 - h) * 0.1 - x * t];
-      lock(c, [at(0.03, 0.225), at(0.17, 0.2), at(0.262, 0.04, w * 0.3), at(0.288, -0.06, -w * 0.8), at(0.262, -0.15, w), at(0.3, -0.235 - len * 0.4, -w * 1.1), at(0.275, -0.31 - len, w), at(0.3, -0.37 - len, -w * 0.5), at(0.33, -0.4 - len, w * 0.3)], size);
+      lock(c, [at(0.03, 0.225), at(0.17, 0.2), at(0.255, 0.06), at(0.282, -0.05, -w * 0.7), at(0.262, -0.14, w), at(0.272, -0.22 - len * 0.5, -w), at(0.278, -0.3 - len, w * 0.7), at(0.305, -0.365 - len), at(0.352, -0.378 - len), at(0.385, -0.352 - len)], size);
     };
-    for (let k = 0; k < 12; k++) fall(1.5 + k / 11 * (Math.PI * 2 - 3), 0.92, under, 0.06, 0, 0.02); // darker hair underneath gives depth
-    for (let k = 0; k < 19; k++) fall(1.36 + k / 18 * (Math.PI * 2 - 2.72), 1 + (k % 2) * 0.05, mix[(k * 3 + (k > 9 ? 1 : 0)) % 4], 0.038 + (k % 3) * 0.004, (k * 7 % 5) * 0.012, 0.036);
-    // curtain hair from a parting a little off the middle: brown near the parting, bright at the face
-    const P = 0.12;
-    for (const s of [-1, 1]) for (let k = 4; k >= 0; k--) {
-      const e = k * 0.15, w = s < 0 ? 1.12 : 0.92, az = q => P + s * q * w;
-      lock(k === 0 ? bright : k === 1 ? mix[1] : mix[(k + (s > 0 ? 1 : 0)) % 3], [on(az(0.03), 1.08 + e * 0.75), on(az(0.36), 0.86 + e), on(az(0.82), 0.6 + e), on(az(1.16), 0.26 + e * 0.9, R * 1.09), on(az(1.36), -0.1 + e * 0.6, R * 1.1), on(az(1.42), -0.42 + e * 0.3, R * 1.12)], 0.038);
-    }
-    for (const s of [-1, 1]) for (const [a, c, d, z] of [[0.262, bright, 0, 0.055], [0.285, ['#d9a763', '#8a6042'], 0.035, 0.02]]) // wavy pieces that frame the face and fall in front of the shoulders
-      lock(c, [[s * 0.245, 0.06, z + 0.02], [s * (a + 0.012), -0.03, z + 0.02], [s * (a - 0.02), -0.11, z + 0.035], [s * (a + 0.025), -0.19, z + 0.025], [s * (a - 0.02), -0.265 - d, z + 0.045], [s * (a + 0.015), -0.335 - d, z + 0.04], [s * (a + 0.035), -0.375 - d, z + 0.045]], 0.033);
-    for (const q of [-1, 1]) m.head.add(G.ball, bow, [0.165 + q * 0.07, 0.262 - q * 0.04, 0.03], [0.074, 0.054, 0.036], [0, 0, q * 0.35 - 0.5]).add(G.ball, satin, [0.165 + q * 0.066, 0.262 - q * 0.037, 0.052], [0.042, 0.022, 0.02], [0, 0, q * 0.35 - 0.5]).add(G.cap(0.016, 0.04), bow, [0.152 + q * 0.03, 0.218 - q * 0.02, 0.06], 1, [0.3, 0, q * 0.5 - 0.5]); // satin bow on one side
-    m.head.add(G.ball, '#ffb3d2', [0.165, 0.262, 0.052], [0.026, 0.03, 0.026]);
-    torso(m.body, top, { top: 0.098, waist: 0.086, hem: 0.115, low: 0.3 });
+    for (let k = 0; k < 11; k++) fall(1.6 + k / 10 * (Math.PI * 2 - 3.2), 0.92, under, 0.062, 0, 0.014); // darker hair underneath gives depth
+    for (let k = 0; k < 17; k++) fall(1.4 + k / 16 * (Math.PI * 2 - 2.8), 1, k % 3 === 1 ? light : hair, 0.048, (k * 7 % 5) * 0.006, 0.032);
+    for (let k = 4; k >= 0; k--) { const e = k * 0.14; // big fringe swept to one side from a parting
+      lock(k % 2 ? light : hair, [on(0.5, 1.04 + e * 0.5), on(0.08, 0.8 + e), on(-0.45, 0.6 + e), on(-0.92, 0.36 + e), on(-1.28, 0.04 + e * 0.8, R * 1.09), on(-1.48, -0.26 + e * 0.5, R * 1.1)], 0.04); }
+    for (let k = 3; k >= 0; k--) { const e = k * 0.15; lock(k % 2 ? light : hair, [on(0.44, 1.06 + e * 0.5), on(0.78, 0.76 + e), on(1.1, 0.42 + e), on(1.34, 0.06 + e * 0.8, R * 1.09), on(1.48, -0.26 + e * 0.5, R * 1.1)], 0.037); }
+    m.head.add(new T.TorusGeometry(R * 1.2, 0.016, 8, 34, Math.PI), bow, [0, 0, -0.016], [1, 1, 1.4], [-0.12, 0, 0]); // hair band
+    for (const q of [-1, 1]) m.head.add(G.ball, bow, [q * 0.094, 0.342, -0.02], [0.092, 0.072, 0.046], [0, q * -0.25, q * 0.3]).add(G.ball, satin, [q * 0.09, 0.34, 0.011], [0.054, 0.032, 0.022], [0, q * -0.25, q * 0.3]).add(G.cap(0.012, 0.05), '#ffc0dc', [q * 0.1, 0.378, 0.012], 1, [0.2, 0, q * -1.25]); // big satin bow with a shine
+    m.head.add(G.ball, ['#f27fb2', '#ffc0dc'], [0, 0.326, 0.008], [0.034, 0.038, 0.034]);
+    torso(m.body, top, { top: 0.102, waist: 0.094, hem: 0.12, low: 0.3 });
     m.body.add(G.ball, skin, [0, 0.56, 0.018], [0.074, 0.044, 0.073]).add(G.cyl(0.038, 0.042, 0.06), skin, [0, 0.58, 0]).both(G.cap(0.008, 0.05), '#ffd0e3', [0.062, 0.55, 0.064], 1, [-0.5, 0, -0.2]); // neckline and straps
     m.body.both(G.ball, bow, [0.027, 0.492, 0.087], [0.027, 0.019, 0.012], [0, 0, 0.35]).both(G.cap(0.007, 0.02), satin, [0.013, 0.47, 0.087], 1, [0, 0, 0.4]).add(G.blob, '#ffc4dc', [0, 0.49, 0.097], 0.011); // little bow
-    m.body.add(G.cyl(0.09, 0.097, 0.03), satin, [0, 0.385, 0], [1, 1, 0.84]);
+    m.body.add(G.cyl(0.098, 0.105, 0.032), satin, [0, 0.385, 0], [1, 1, 0.84]);
     for (const [r, y, drop, ph, c] of [[0.232, 0.378, 0.05, 0, ['#ffe6f0', '#ffa9cd']], [0.243, 0.366, 0.07, 2, ['#ffd3e5', '#f792be']], [0.228, 0.352, 0.085, 4, ['#fff1f6', '#ffb5d3']]]) // three light layers of tulle
       m.body.add(surface((u, v) => { const q = 0.078 + (r - 0.078) * v + 0.005 * v * Math.cos(u * 34 + ph); return [Math.sin(u) * q, y - drop * v ** 1.8 + 0.009 * v * Math.sin(u * 17 + ph), Math.cos(u) * q * 0.95]; }, 102, 4), c);
-    return { out: 0.3, arm: { sleeve: top, hand: skin, slim: 0.76 }, thigh: [tights, 0.046], hips: satin, shin: { leg: tights, shoe: ['#e9589b', '#ff93c2'], sole: '#d94f8f', ribbon: '#f472ac', r: 0.041, foot: 0.86 },
-      face: { eye: '#1b5fc9', eyeLight: '#7cc8ff', brow: '#6b452c', browW: 14, lashes: true, cheek: 'rgba(255,105,125,.75)' } };
+    return { out: 0.3, arm: { sleeve: top, hand: skin, slim: 0.84 }, thigh: [tights, 0.052], hips: satin, shin: { leg: tights, shoe: ['#e9589b', '#ff93c2'], sole: '#d94f8f', ribbon: '#f472ac', r: 0.047, foot: 0.96 },
+      face: { eye: '#8a5426', eyeLight: '#dca45e', brow: '#6b452c', browW: 14, lashes: true, smile: true, cheek: 'rgba(255,105,125,.75)' } };
   },
 };
 

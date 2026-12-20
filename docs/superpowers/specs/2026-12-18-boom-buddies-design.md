@@ -82,7 +82,7 @@ Art style (user decision): cartoon humans in the spirit of classic animated film
 4 women and 4 men (user decision), each with a different signature color and a different skin tone and hair, for diversity (user decision):
 - Women: Chef (red, medium-brown skin, curly hair), Astronaut (white/silver, light skin, red hair), Cowgirl (orange, tan skin, braids), Rock Star (purple, deep-brown skin, afro).
 - Men: Pirate (blue, olive skin, beard), Grandpa Gardener (green, light skin, white mustache), Ninja (black/teal, East-Asian light skin), Scientist (yellow, dark skin, glasses).
-Current cast (later user decisions): Rosa, Nova, Dakota, Zuri, Marco, Walt, Kenji and Bella the ballerina (long wavy blonde balayage hair, pink tutu), who replaced the monster Sprout.
+Current cast (later user decisions): Rosa, Nova, Dakota, Zuri, Marco, Walt, Kenji and Bella the ballerina (light brown wavy hair, light brown eyes, big pink bow, pink tutu; the user picked this look after trying blonde and balayage), who replaced the monster Sprout.
 All pictures share one body pattern (user decision): big head about 40% of the height, short chunky body, big rounded feet; no slim or tall bodies.
 Each has 8 outfits that change clothes, hats and accessories, all different (e.g. Pirate: captain, sailor, ghost pirate, beach…). Body shape, skin tone and face stay the character's own.
 
