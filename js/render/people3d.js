@@ -71,6 +71,9 @@ function paintFace(f, closed) {
       g.stroke();
     }
     if (f.mask) { g.strokeStyle = '#fff'; g.lineWidth = 10; g.beginPath(); g.arc(X(0), Y(-0.27), 40, 0.35, Math.PI - 0.35); g.stroke(); return; }
+    if (f.smile) { // small closed smile
+      g.strokeStyle = '#8f3038'; g.lineWidth = 9; g.beginPath(); g.moveTo(X(-0.17), Y(-0.36)); g.quadraticCurveTo(X(0), Y(-0.5), X(0.17), Y(-0.36)); g.stroke(); return;
+    }
     // open smile with teeth and tongue
     const mx = X(0), my = Y(f.mouthY ?? -0.4), mw = f.mouthW || 62;
     g.save(); g.beginPath(); g.moveTo(mx - mw, my - 12); g.quadraticCurveTo(mx, my + 8, mx + mw, my - 12); g.bezierCurveTo(mx + mw * 0.85, my + 58, mx - mw * 0.85, my + 58, mx - mw, my - 12); g.closePath();
@@ -104,7 +107,7 @@ function torso(b, hex, { top = 0.115, waist = 0.135, hem = 0.15, low = 0.27, fla
   b.add(new T.LatheGeometry(p.map(([x, y]) => new T.Vector2(x, y)), 26), hex, [0, 0, 0], [1, 1, flat]);
 }
 const buttons = (b, hex, xs, ys, z, s = 0.013) => { for (const x of xs) for (const y of ys) b.add(G.blob, hex, [x, y, z], [s, s, s * 0.7]); };
-function arm(a, { sleeve, fore, hand, cuff, short, band }) { // hangs down from the shoulder
+function arm(a, { sleeve, fore, hand, cuff, short, band, slim }) { // hangs down from the shoulder
   a.add(G.cap(0.047, 0.07), sleeve, [0, -0.05, 0]);
   a.add(G.cap(short ? 0.034 : 0.044, 0.07), short ? fore : sleeve, [0, -0.135, 0.006]);
   if (cuff) a.add(G.cyl(0.05, 0.053, 0.035), cuff, [0, -0.175, 0.008]);
@@ -112,20 +115,20 @@ function arm(a, { sleeve, fore, hand, cuff, short, band }) { // hangs down from 
   a.add(G.ball, hand, [0, -0.222, 0.012], [0.043, 0.047, 0.043]); a.add(G.blob, hand, [0, -0.205, 0.05], [0.017, 0.022, 0.017]);
 }
 function thigh(l, hex, r = 0.062) { l.add(G.cap(r, 0.09), hex, [0, -0.065, 0]); }
-function shin(l, { leg, shoe, sole, r = 0.057, flare = 0, cuff, boot, band, ribbon }) { // hangs down from the knee
+function shin(l, { leg, shoe, sole, r = 0.057, flare = 0, cuff, boot, band, ribbon, foot = 1 }) { // hangs down from the knee
   l.add(G.cyl(r, r + flare, 0.13), leg, [0, -0.05, 0]); l.add(G.ball, leg, [0, 0.01, 0], [r, r * 0.8, r]);
   if (cuff) l.add(G.cyl(r + flare + 0.012, r + flare + 0.012, 0.03), cuff, [0, -0.095, 0]);
   if (boot) { l.add(G.cyl(0.066, 0.06, 0.1), shoe, [0, -0.06, 0]); l.add(G.ring(0.064, 0.011), boot, [0, -0.012, 0], 1, [Math.PI / 2, 0, 0]); }
   if (band) l.add(G.cyl(r + 0.006, r + 0.006, 0.02), band, [0, -0.04, 0]);
   if (ribbon) for (const q of [-0.4, 0.4]) l.add(G.ring(r + 0.004, 0.009, 18), ribbon, [0, -0.045, 0], 1, [Math.PI / 2, q, 0]);
-  l.add(G.ball, shoe, [0, -0.105, 0.028], [0.063, 0.045, 0.092]);
-  l.add(G.cyl(0.062, 0.064, 0.022), sole || shoe, [0, -0.135, 0.028], [1, 1, 1.45]);
+  l.add(G.ball, shoe, [0, -0.105, 0.028 * foot], [0.063 * foot, 0.045, 0.092 * foot]);
+  l.add(G.cyl(0.062, 0.064, 0.022), sole || shoe, [0, -0.135, 0.028 * foot], [foot, 1, 1.45 * foot]);
 }
 const starFlat = r => star(r, 0.02, 0.48);
 
 /** A smooth tube along a few points that gets thinner: radius(0..1). */
-export function taper(T, pts, radius) {
-  const path = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), N = 28, R = 18, g = new T.TubeGeometry(path, N, 1, R), p = g.attributes.position, v = new T.Vector3();
+export function taper(T, pts, radius, N = 28, R = 18) {
+  const path = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), g = new T.TubeGeometry(path, N, 1, R), p = g.attributes.position, v = new T.Vector3();
   for (let i = 0; i <= N; i++) { const c = path.getPointAt(i / N), r = radius(i / N); for (let j = 0; j <= R; j++) { const k = i * (R + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r).add(c); p.setXYZ(k, v.x, v.y, v.z); } }
   g.computeVertexNormals(); return g;
 }
@@ -255,27 +258,38 @@ const CAST = {
     return { arm: { sleeve: black, hand: '#ffd6b6', cuff: '#33343f' }, thigh: [black], shin: { leg: black, shoe: '#1b1b22', band: '#3a3c49' },
       face: { eye: '#145fd0', eyeLight: '#6fc2ff', brow: '#17141c', browW: 22, angry: true, mask: '#202029' } };
   },
-  bella(o, m) { // ballerina: long wavy blonde hair, satin bow, pink tutu and slippers
-    const skin = '#ffdcc8', hair = '#f7cd74', light = '#ffe09a', pink = '#f886bd', satin = '#ff5fa8', tights = '#ffd9e8';
-    headBase(m.head, skin, { ears: false });
-    hairCap(m.head, hair, { r: 1.08 });
-    for (let k = 0; k < 17; k++) { // long soft locks around the sides and back
-      const a = 1.12 + k / 16 * (Math.PI * 2 - 2.24), x = Math.sin(a), y = Math.cos(a), w = x > 0 ? -0.03 : 0.03, d = (k * 5 % 4) * 0.018, f = Math.max(0, y) * 0.05;
-      const at = (r, h, t = 0) => [x * r + y * t, h, y * r - 0.025 + f - x * t];
-      m.head.add(taper(T, [at(0.13, 0.17), at(0.21, 0.075), at(0.245, -0.04, w * 0.5), at(0.272, -0.14, -w), at(0.25, -0.225, w), at(0.28, -0.3 - d, -w), at(0.268, -0.35 - d, w), at(0.3, -0.375 - d, w * 2)], t => (y > 0 ? 0.054 : 0.07) * (1 - t ** 4) + 0.014), k % 3 ? hair : light);
+  bella(o, m) { // ballerina: long wavy balayage hair (user reference), satin bow, light tutu and slippers
+    const skin = '#ffdac6', top = ['#f283b7', '#fba9cf'], satin = '#ee5f9f', bow = ['#f0669f', '#ff9cc6'], tights = ['#ffc9da', '#ffe2ea'];
+    // balayage: brown roots that melt into blonde, bright pieces around the face
+    const root = '#6b4a35', under = ['#a8744a', '#5d3f2d'], mix = [['#f3cf86', '#7a543a'], ['#ffe6ac', '#b58552'], ['#d9a763', '#6b4a35'], ['#ffedc0', '#d3a66c']], bright = ['#fff1cb', '#dfb376'];
+    headBase(m.head, skin, { nose: '#ffc3b0', noseSize: 0.026 });
+    hairCap(m.head, [ '#8a6042', root], { r: 1.06, back: 0.98, len: 1.8 });
+    const on = (az, el, r = R * 1.07) => [Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r]; // a point on the head
+    const lock = (c, pts, r, end = 0.008) => m.head.add(taper(T, pts, t => r * (1 - t ** 3) * Math.min(1, 0.45 + t * 2.2) + end, 26, 7), c);
+    const fall = (a, r, c, size, len, curl) => { // one long lock from the parting down over the back, in big loose waves
+      const x = Math.sin(a), y = Math.cos(a), w = (x > 0 ? -1 : 1) * curl, at = (q, h, t = 0) => [x * q * r + y * t, h, y * q * r - 0.025 - Math.max(0, 0.05 - h) * 0.1 - x * t];
+      lock(c, [at(0.03, 0.225), at(0.17, 0.2), at(0.262, 0.04, w * 0.3), at(0.288, -0.06, -w * 0.8), at(0.262, -0.15, w), at(0.3, -0.235 - len * 0.4, -w * 1.1), at(0.275, -0.31 - len, w), at(0.3, -0.37 - len, -w * 0.5), at(0.33, -0.4 - len, w * 0.3)], size);
+    };
+    for (let k = 0; k < 12; k++) fall(1.5 + k / 11 * (Math.PI * 2 - 3), 0.92, under, 0.06, 0, 0.02); // darker hair underneath gives depth
+    for (let k = 0; k < 19; k++) fall(1.36 + k / 18 * (Math.PI * 2 - 2.72), 1 + (k % 2) * 0.05, mix[(k * 3 + (k > 9 ? 1 : 0)) % 4], 0.038 + (k % 3) * 0.004, (k * 7 % 5) * 0.012, 0.036);
+    // curtain hair from a parting a little off the middle: brown near the parting, bright at the face
+    const P = 0.12;
+    for (const s of [-1, 1]) for (let k = 4; k >= 0; k--) {
+      const e = k * 0.15, w = s < 0 ? 1.12 : 0.92, az = q => P + s * q * w;
+      lock(k === 0 ? bright : k === 1 ? mix[1] : mix[(k + (s > 0 ? 1 : 0)) % 3], [on(az(0.03), 1.08 + e * 0.75), on(az(0.36), 0.86 + e), on(az(0.82), 0.6 + e), on(az(1.16), 0.26 + e * 0.9, R * 1.09), on(az(1.36), -0.1 + e * 0.6, R * 1.1), on(az(1.42), -0.42 + e * 0.3, R * 1.12)], 0.038);
     }
-    fringe(m.head, hair, [[-0.1, 0.17, 0.175, 0.16, 0.062, 0.06, 0.5], [0.14, 0.15, 0.165, 0.1, 0.058, 0.055, -0.8], [-0.215, 0.04, 0.1, 0.045, 0.12, 0.06], [0.22, 0.04, 0.095, 0.042, 0.12, 0.06]]);
-    m.head.add(G.ball, light, [-0.07, 0.2, 0.18], [0.12, 0.025, 0.04], [0, 0, 0.42]);
-    for (const q of [-1, 1]) m.head.add(G.ball, pink, [0.15 + q * 0.075, 0.275 - q * 0.04, 0.05], [0.078, 0.056, 0.032], [0, 0, q * 0.5 - 0.5]).add(G.ball, satin, [0.15 + q * 0.065, 0.275 - q * 0.035, 0.07], [0.038, 0.024, 0.02], [0, 0, q * 0.5 - 0.5]); // bow
-    m.head.add(G.ball, satin, [0.15, 0.275, 0.066], [0.03, 0.034, 0.028]);
-    torso(m.body, pink, { top: 0.108, waist: 0.112, hem: 0.135, low: 0.29 });
-    m.body.add(G.ball, skin, [0, 0.555, 0.03], [0.078, 0.05, 0.072]).both(G.cap(0.011, 0.05), satin, [0.068, 0.545, 0.072], 1, [-0.5, 0, -0.2]); // neckline and straps
-    m.body.both(G.ball, satin, [0.026, 0.492, 0.1], [0.026, 0.018, 0.012], [0, 0, 0.35]).add(G.blob, '#ffffff', [0, 0.49, 0.107], 0.011); // little bow
-    m.body.add(G.cyl(0.121, 0.127, 0.032), satin, [0, 0.362, 0], [1, 1, 0.86]);
-    for (const [r, y, drop, ph, c] of [[0.25, 0.348, 0.05, 0, '#ffc3de'], [0.262, 0.33, 0.075, 2, '#ff9fcb'], [0.245, 0.312, 0.095, 4, '#ffd6e8']]) // three layers of tulle
-      m.body.add(surface((u, v) => { const q = 0.1 + (r - 0.1) * v + 0.007 * v * Math.cos(u * 26 + ph); return [Math.sin(u) * q, y - drop * v ** 1.7 + 0.012 * v * Math.sin(u * 13 + ph), Math.cos(u) * q * 0.96]; }, 104, 5), c);
-    return { arm: { sleeve: pink, hand: skin }, thigh: [tights, 0.052], hips: pink, shin: { leg: tights, shoe: '#ff7ab6', ribbon: '#ff7ab6', r: 0.046 },
-      face: { eye: '#1c63c9', eyeLight: '#74c0ff', brow: '#a8743a', lashes: true } };
+    for (const s of [-1, 1]) for (const [a, c, d, z] of [[0.262, bright, 0, 0.055], [0.285, ['#d9a763', '#8a6042'], 0.035, 0.02]]) // wavy pieces that frame the face and fall in front of the shoulders
+      lock(c, [[s * 0.245, 0.06, z + 0.02], [s * (a + 0.012), -0.03, z + 0.02], [s * (a - 0.02), -0.11, z + 0.035], [s * (a + 0.025), -0.19, z + 0.025], [s * (a - 0.02), -0.265 - d, z + 0.045], [s * (a + 0.015), -0.335 - d, z + 0.04], [s * (a + 0.035), -0.375 - d, z + 0.045]], 0.033);
+    for (const q of [-1, 1]) m.head.add(G.ball, bow, [0.165 + q * 0.07, 0.262 - q * 0.04, 0.03], [0.074, 0.054, 0.036], [0, 0, q * 0.35 - 0.5]).add(G.ball, satin, [0.165 + q * 0.066, 0.262 - q * 0.037, 0.052], [0.042, 0.022, 0.02], [0, 0, q * 0.35 - 0.5]).add(G.cap(0.016, 0.04), bow, [0.152 + q * 0.03, 0.218 - q * 0.02, 0.06], 1, [0.3, 0, q * 0.5 - 0.5]); // satin bow on one side
+    m.head.add(G.ball, '#ffb3d2', [0.165, 0.262, 0.052], [0.026, 0.03, 0.026]);
+    torso(m.body, top, { top: 0.098, waist: 0.086, hem: 0.115, low: 0.3 });
+    m.body.add(G.ball, skin, [0, 0.56, 0.018], [0.074, 0.044, 0.073]).add(G.cyl(0.038, 0.042, 0.06), skin, [0, 0.58, 0]).both(G.cap(0.008, 0.05), '#ffd0e3', [0.062, 0.55, 0.064], 1, [-0.5, 0, -0.2]); // neckline and straps
+    m.body.both(G.ball, bow, [0.027, 0.492, 0.087], [0.027, 0.019, 0.012], [0, 0, 0.35]).both(G.cap(0.007, 0.02), satin, [0.013, 0.47, 0.087], 1, [0, 0, 0.4]).add(G.blob, '#ffc4dc', [0, 0.49, 0.097], 0.011); // little bow
+    m.body.add(G.cyl(0.09, 0.097, 0.03), satin, [0, 0.385, 0], [1, 1, 0.84]);
+    for (const [r, y, drop, ph, c] of [[0.232, 0.378, 0.05, 0, ['#ffe6f0', '#ffa9cd']], [0.243, 0.366, 0.07, 2, ['#ffd3e5', '#f792be']], [0.228, 0.352, 0.085, 4, ['#fff1f6', '#ffb5d3']]]) // three light layers of tulle
+      m.body.add(surface((u, v) => { const q = 0.078 + (r - 0.078) * v + 0.005 * v * Math.cos(u * 34 + ph); return [Math.sin(u) * q, y - drop * v ** 1.8 + 0.009 * v * Math.sin(u * 17 + ph), Math.cos(u) * q * 0.95]; }, 102, 4), c);
+    return { out: 0.3, arm: { sleeve: top, hand: skin, slim: 0.76 }, thigh: [tights, 0.046], hips: satin, shin: { leg: tights, shoe: ['#e9589b', '#ff93c2'], sole: '#d94f8f', ribbon: '#f472ac', r: 0.041, foot: 0.86 },
+      face: { eye: '#1b5fc9', eyeLight: '#7cc8ff', brow: '#6b452c', browW: 14, lashes: true, cheek: 'rgba(255,105,125,.75)' } };
   },
 };
 
@@ -303,7 +317,7 @@ export function makePerson(three, id, outfit) {
   }
   const limbs = { arms: [], legs: [], knees: [] };
   for (const s of [-1, 1]) {
-    const a = new T.Group(), am = maker(); a.position.set(s * (0.15 + (d.wide || 0)), SHOULDER, 0); arm(am, d.arm); mesh(am, a); chest.add(a); limbs.arms.push(a);
+    const a = new T.Group(), am = maker(); a.position.set(s * (0.15 + (d.wide || 0)), SHOULDER, 0); arm(am, d.arm); mesh(am, a); if (d.arm.slim) a.scale.set(d.arm.slim, 1, d.arm.slim); chest.add(a); limbs.arms.push(a);
     const l = new T.Group(), lm = maker(), k = new T.Group(), km = maker();
     l.position.set(s * (0.072 + (d.wide ? 0.03 : 0)), HIP, 0); thigh(lm, ...d.thigh); mesh(lm, l); k.position.y = -(HIP - KNEE); shin(km, d.shin); mesh(km, k); l.add(k); body.add(l); limbs.legs.push(l); limbs.knees.push(k);
   }
@@ -311,7 +325,7 @@ export function makePerson(three, id, outfit) {
   const gun = new T.Group(), gm = maker(); gm.add(G.box, '#ff5f9e', [0, 0.03, 0.06], [0.06, 0.07, 0.2]); gm.add(G.cyl(0.03, 0.036, 0.12), '#4fdcff', [0, 0.035, 0.2], 1, [Math.PI / 2, 0, 0]); gm.add(G.box, '#ffd23a', [0, -0.035, 0.01], [0.045, 0.09, 0.05]); gm.add(G.ball, '#b8f4ff', [0, 0.085, 0.05], 0.038);
   mesh(gm, gun); gun.position.set(0, -0.235, 0.02); gun.rotation.x = Math.PI / 2; gun.visible = false; limbs.arms[0].add(gun);
   root.scale.setScalar(FIGURE); root.visible = false;
-  return { root, lean, yaw, body, chest, head, hat, face, gun, ...limbs, mats: [skin, fm], open, shut, a: null, blink: Math.random() * 3 };
+  return { root, lean, yaw, body, chest, head, hat, face, gun, ...limbs, mats: [skin, fm], open, shut, out: d.out || 0, a: null, blink: Math.random() * 3 };
 }
 
 // Figures lean back over the block behind them; counting them as slightly nearer keeps that block from cutting into a hat.
@@ -370,7 +384,7 @@ export function posePerson(f, p, time, cheer, ride = null) {
   }
   f.yaw.rotation.y = a.yaw + spin; f.body.position.set(0, up + fall * 0.1, 0); f.body.rotation.set(-fall * 1.35, 0, roll); f.body.scale.set(sxz, sy, sxz);
   f.chest.rotation.set(lean, twist, 0); f.chest.position.set(0, HIP - HIP * Math.cos(lean), -HIP * Math.sin(lean)); f.head.rotation.set(nod - lean * 0.75 + br * 0.015, -twist * 0.8 + head, -roll * 0.6);
-  for (let n = 0; n < 2; n++) { const s = n ? 1 : -1; f.legs[n].rotation.set(L[n].a, 0, sit ? s * 1.05 : skate ? s * 0.5 : 0); f.knees[n].rotation.x = L[n].k; f.arms[n].rotation.set(A[n].x, 0, s * A[n].z); }
+  for (let n = 0; n < 2; n++) { const s = n ? 1 : -1; f.legs[n].rotation.set(L[n].a, 0, sit ? s * 1.05 : skate ? s * 0.5 : 0); f.knees[n].rotation.x = L[n].k; f.arms[n].rotation.set(A[n].x, 0, s * (A[n].z + (p.alive && !gun && !cheer && !sit && !skate && !act ? f.out : 0))); }
   f.gun.visible = gun && p.alive;
   if (time > f.blink + 0.13) f.blink = time + 1.6 + Math.random() * 3;
   const shut = !p.alive || (time >= f.blink && time < f.blink + 0.13), tx = shut ? f.shut : f.open; if (f.mats[1].map !== tx) f.mats[1].map = tx;

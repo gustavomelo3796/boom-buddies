@@ -55,10 +55,13 @@ export function star(r, thick = 0.06, inner = 0.5) {
 }
 /** Joins shapes into one, each with its own colour. Items: [geometry, colour, x, y, z]. Use with coloured(). */
 export function merge(list) {
-  const pos = [], nor = [], col = [], c = new T.Color();
+  const pos = [], nor = [], col = [], c = new T.Color(), lo = new T.Color(), hi = new T.Color();
   for (const [g0, hex, x = 0, y = 0, z = 0] of list) {
-    const g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position, n = g.attributes.normal; c.set(hex);
-    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); nor.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(c.r, c.g, c.b); }
+    const g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position, n = g.attributes.normal, two = Array.isArray(hex); let y0 = 0, y1 = 1;
+    if (two) { g.computeBoundingBox(); y0 = g.boundingBox.min.y; y1 = g.boundingBox.max.y; lo.set(hex[0]); hi.set(hex[1]); } else c.set(hex); // two colours: [bottom, top], blended
+    for (let i = 0; i < p.count; i++) {
+      if (two) c.lerpColors(lo, hi, (p.getY(i) - y0) / (y1 - y0 || 1));
+      pos.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); nor.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(c.r, c.g, c.b); }
   }
   const out = new T.BufferGeometry();
   for (const [k, a] of [['position', pos], ['normal', nor], ['color', col]]) out.setAttribute(k, new T.Float32BufferAttribute(a, 3));
