@@ -135,20 +135,20 @@ When you put a picture in the right folder, the game uses it automatically. Any 
 | 7 | Gold Dragon | golden martial-arts jacket with a red dragon pattern, red pants, red headband |
 | 8 | Skater | green-and-black striped shirt, black pants, yellow beanie |
 
-## 8. Sprout — the Cute Monster (folder `sprout`)
+## 8. Bella — the Ballerina (folder `bella`)
 
-**Base prompt:** A cute round bean-shaped little monster with no separate neck (head and body are one soft blob), short stubby arms and feet, two big round eyes, a wide happy open-mouth smile with two tiny teeth, a few darker freckle spots, and a small two-leaf sprout growing on top of its head. Soft squishy look.
+**Base prompt:** A graceful cheerful young woman ballerina with long loose blonde hair, mostly straight with soft gentle small waves, falling over her shoulders, light skin with rosy cheeks, blue eyes.
 
 | # | Outfit | Outfit text |
 |---|---|---|
-| 1 | Fresh Sprout | bright green body with a light green belly, nothing else |
-| 2 | Berry Blob | pink body with a light pink belly, a yellow bow next to the sprout |
-| 3 | Blueberry | blue body with a light blue belly, white knit beanie and a white scarf |
-| 4 | Pumpkin Patch | orange body with a cream belly, small straw hat with a green band |
-| 5 | Snowball | white snowy body, Santa hat, blue scarf |
-| 6 | Lava Pup | red-orange body with a peach belly, a black helmet with two small golden horns, a yellow belt |
-| 7 | Party Bean | yellow body with a pale yellow belly, purple party hat, little purple stars on the body |
-| 8 | Monster King | purple body with a lavender belly, a golden crown, a short golden cape |
+| 1 | Prima Ballerina | pink ballerina outfit: pink long-sleeved ballet bodice with a small satin bow, layered fluffy pink tulle tutu skirt, light pink tights, pink ballet slippers with ribbons around the ankles, a small pink satin bow in the hair |
+| 2 | White Swan | white swan ballerina outfit with soft feather details, white tutu, white tights, white ballet slippers, small silver tiara |
+| 3 | Lavender Dream | lavender ballerina outfit with tiny sparkles, lavender tutu, white tights, lavender ballet slippers, flower crown |
+| 4 | Snowflake | sky blue ballerina outfit with snowflake details, blue tutu, white tights, white ballet slippers, small crystal tiara |
+| 5 | Practice Day | cozy dance practice outfit: pink wrap sweater, gray leggings, pink leg warmers, ballet slippers, hair in a loose ponytail |
+| 6 | Holiday Ballet | red holiday ballerina outfit with white fluffy trim, red tutu, white tights, red ballet slippers, Santa hat |
+| 7 | Forest Fairy | mint green fairy ballerina outfit with leaf details, green tutu, white tights, small sparkly fairy wings |
+| 8 | Golden Royal | golden royal ballerina outfit, gold and cream tutu, cream tights, gold ballet slippers, small golden crown |
 
 ---
 

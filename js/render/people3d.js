@@ -112,15 +112,23 @@ function arm(a, { sleeve, fore, hand, cuff, short, band }) { // hangs down from 
   a.add(G.ball, hand, [0, -0.222, 0.012], [0.043, 0.047, 0.043]); a.add(G.blob, hand, [0, -0.205, 0.05], [0.017, 0.022, 0.017]);
 }
 function thigh(l, hex, r = 0.062) { l.add(G.cap(r, 0.09), hex, [0, -0.065, 0]); }
-function shin(l, { leg, shoe, sole, r = 0.057, flare = 0, cuff, boot, band }) { // hangs down from the knee
+function shin(l, { leg, shoe, sole, r = 0.057, flare = 0, cuff, boot, band, ribbon }) { // hangs down from the knee
   l.add(G.cyl(r, r + flare, 0.13), leg, [0, -0.05, 0]); l.add(G.ball, leg, [0, 0.01, 0], [r, r * 0.8, r]);
   if (cuff) l.add(G.cyl(r + flare + 0.012, r + flare + 0.012, 0.03), cuff, [0, -0.095, 0]);
   if (boot) { l.add(G.cyl(0.066, 0.06, 0.1), shoe, [0, -0.06, 0]); l.add(G.ring(0.064, 0.011), boot, [0, -0.012, 0], 1, [Math.PI / 2, 0, 0]); }
   if (band) l.add(G.cyl(r + 0.006, r + 0.006, 0.02), band, [0, -0.04, 0]);
+  if (ribbon) for (const q of [-0.4, 0.4]) l.add(G.ring(r + 0.004, 0.009, 18), ribbon, [0, -0.045, 0], 1, [Math.PI / 2, q, 0]);
   l.add(G.ball, shoe, [0, -0.105, 0.028], [0.063, 0.045, 0.092]);
   l.add(G.cyl(0.062, 0.064, 0.022), sole || shoe, [0, -0.135, 0.028], [1, 1, 1.45]);
 }
 const starFlat = r => star(r, 0.02, 0.48);
+
+/** A smooth tube along a few points that gets thinner: radius(0..1). */
+export function taper(T, pts, radius) {
+  const path = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), N = 28, R = 18, g = new T.TubeGeometry(path, N, 1, R), p = g.attributes.position, v = new T.Vector3();
+  for (let i = 0; i <= N; i++) { const c = path.getPointAt(i / N), r = radius(i / N); for (let j = 0; j <= R; j++) { const k = i * (R + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r).add(c); p.setXYZ(k, v.x, v.y, v.z); } }
+  g.computeVertexNormals(); return g;
+}
 
 // ---------- the cast ----------
 const CAST = {
@@ -247,15 +255,27 @@ const CAST = {
     return { arm: { sleeve: black, hand: '#ffd6b6', cuff: '#33343f' }, thigh: [black], shin: { leg: black, shoe: '#1b1b22', band: '#3a3c49' },
       face: { eye: '#145fd0', eyeLight: '#6fc2ff', brow: '#17141c', browW: 22, angry: true, mask: '#202029' } };
   },
-  sprout(o, m) { // the green monster: one soft pear shape
-    const green = '#86d94f', light = '#c5f29a', dark = '#57b134';
-    m.head.add(G.ball, green, [0, 0, 0], [R, R * 1.0, R * 0.97]);
-    chain(m.head, '#4f9a2e', [[0, 0.22, 0], [0.01, 0.3, 0], [0, 0.36, 0]], 5, 0.02, 0.016); m.head.both(G.ball, '#63c43a', [0.075, 0.38, 0], [0.088, 0.02, 0.042], [0, 0, 0.35]); m.head.add(G.ball, '#7bdc4c', [0, 0.41, 0], [0.03, 0.06, 0.02]);
-    for (const [x, y, z, s] of [[0.2, 0.12, 0.1, 0.03], [-0.17, 0.17, 0.08, 0.035], [0.1, 0.22, 0.06, 0.024], [-0.23, 0, -0.08, 0.04], [0.15, 0.1, -0.17, 0.045], [-0.08, 0.16, -0.18, 0.035], [0.05, -0.02, -0.245, 0.04]]) m.head.add(G.blob, dark, [x, y, z], [s, s, s * 0.8]);
-    const round = new T.SphereGeometry(1, 28, 22); m.body.add(round, green, [0, 0.42, 0], [0.26, 0.25, 0.235]); m.body.add(round, light, [0, 0.4, 0.085], [0.165, 0.165, 0.165]);
-    for (const [x, y, z, s] of [[0.22, 0.46, 0.07, 0.034], [-0.22, 0.4, 0.07, 0.04], [0.12, 0.5, -0.18, 0.04], [-0.1, 0.38, -0.21, 0.045]]) m.body.add(G.blob, dark, [x, y, z], [s, s, s * 0.8]);
-    return { wide: 0.075, arm: { sleeve: green, hand: green }, thigh: [green, 0.07], shin: { leg: green, shoe: green, r: 0.062 },
-      face: { eye: '#20160f', eyeLight: '#4a3826', brow: '#3f8a24', cheek: 'rgba(255,140,150,.65)', mouthY: -0.36, mouthW: 74 } };
+  bella(o, m) { // ballerina: long wavy blonde hair, satin bow, pink tutu and slippers
+    const skin = '#ffdcc8', hair = '#f7cd74', light = '#ffe09a', pink = '#f886bd', satin = '#ff5fa8', tights = '#ffd9e8';
+    headBase(m.head, skin, { ears: false });
+    hairCap(m.head, hair, { r: 1.08 });
+    for (let k = 0; k < 17; k++) { // long soft locks around the sides and back
+      const a = 1.12 + k / 16 * (Math.PI * 2 - 2.24), x = Math.sin(a), y = Math.cos(a), w = x > 0 ? -0.03 : 0.03, d = (k * 5 % 4) * 0.018, f = Math.max(0, y) * 0.05;
+      const at = (r, h, t = 0) => [x * r + y * t, h, y * r - 0.025 + f - x * t];
+      m.head.add(taper(T, [at(0.13, 0.17), at(0.21, 0.075), at(0.245, -0.04, w * 0.5), at(0.272, -0.14, -w), at(0.25, -0.225, w), at(0.28, -0.3 - d, -w), at(0.268, -0.35 - d, w), at(0.3, -0.375 - d, w * 2)], t => (y > 0 ? 0.054 : 0.07) * (1 - t ** 4) + 0.014), k % 3 ? hair : light);
+    }
+    fringe(m.head, hair, [[-0.1, 0.17, 0.175, 0.16, 0.062, 0.06, 0.5], [0.14, 0.15, 0.165, 0.1, 0.058, 0.055, -0.8], [-0.215, 0.04, 0.1, 0.045, 0.12, 0.06], [0.22, 0.04, 0.095, 0.042, 0.12, 0.06]]);
+    m.head.add(G.ball, light, [-0.07, 0.2, 0.18], [0.12, 0.025, 0.04], [0, 0, 0.42]);
+    for (const q of [-1, 1]) m.head.add(G.ball, pink, [0.15 + q * 0.075, 0.275 - q * 0.04, 0.05], [0.078, 0.056, 0.032], [0, 0, q * 0.5 - 0.5]).add(G.ball, satin, [0.15 + q * 0.065, 0.275 - q * 0.035, 0.07], [0.038, 0.024, 0.02], [0, 0, q * 0.5 - 0.5]); // bow
+    m.head.add(G.ball, satin, [0.15, 0.275, 0.066], [0.03, 0.034, 0.028]);
+    torso(m.body, pink, { top: 0.108, waist: 0.112, hem: 0.135, low: 0.29 });
+    m.body.add(G.ball, skin, [0, 0.555, 0.03], [0.078, 0.05, 0.072]).both(G.cap(0.011, 0.05), satin, [0.068, 0.545, 0.072], 1, [-0.5, 0, -0.2]); // neckline and straps
+    m.body.both(G.ball, satin, [0.026, 0.492, 0.1], [0.026, 0.018, 0.012], [0, 0, 0.35]).add(G.blob, '#ffffff', [0, 0.49, 0.107], 0.011); // little bow
+    m.body.add(G.cyl(0.121, 0.127, 0.032), satin, [0, 0.362, 0], [1, 1, 0.86]);
+    for (const [r, y, drop, ph, c] of [[0.25, 0.348, 0.05, 0, '#ffc3de'], [0.262, 0.33, 0.075, 2, '#ff9fcb'], [0.245, 0.312, 0.095, 4, '#ffd6e8']]) // three layers of tulle
+      m.body.add(surface((u, v) => { const q = 0.1 + (r - 0.1) * v + 0.007 * v * Math.cos(u * 26 + ph); return [Math.sin(u) * q, y - drop * v ** 1.7 + 0.012 * v * Math.sin(u * 13 + ph), Math.cos(u) * q * 0.96]; }, 104, 5), c);
+    return { arm: { sleeve: pink, hand: skin }, thigh: [tights, 0.052], hips: pink, shin: { leg: tights, shoe: '#ff7ab6', ribbon: '#ff7ab6', r: 0.046 },
+      face: { eye: '#1c63c9', eyeLight: '#74c0ff', brow: '#a8743a', lashes: true } };
   },
 };
 

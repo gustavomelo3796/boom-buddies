@@ -1,15 +1,9 @@
 // The rabbits you can ride: five of our own, each with its own colour and outfit. Same toy look and lean as the people.
 import { merge } from './kit3d.js';
-import { parts3D, FIGURE, TILT } from './people3d.js';
+import { parts3D, taper, FIGURE, TILT } from './people3d.js';
 
 export const PET_SIZE = 2; // rabbits are this much bigger than they were built (user decision: easy to see on a phone)
 
-/** A smooth tube along a few points that gets thinner: radius(0..1). */
-function taper(T, pts, radius) {
-  const path = new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), N = 28, R = 18, g = new T.TubeGeometry(path, N, 1, R), p = g.attributes.position, v = new T.Vector3();
-  for (let i = 0; i <= N; i++) { const c = path.getPointAt(i / N), r = radius(i / N); for (let j = 0; j <= R; j++) { const k = i * (R + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r).add(c); p.setXYZ(k, v.x, v.y, v.z); } }
-  g.computeVertexNormals(); return g;
-}
 /** A fluffy ball: many little puffs around a middle. */
 function fluff(k, G, hex, [x, y, z], r, n = 60) {
   k.add(G.ball, hex, [x, y, z], r * 0.95);

@@ -1,6 +1,6 @@
 // Make every character picture: outfit 1 from text for all characters first, then outfits 2-8 by editing outfit 1 (same face).
 // Skips pictures that already exist, so it can be re-run after a pause or a daily limit.
-// Usage: node tools/makeall.mjs [characterId ...]
+// Usage: node tools/makeall.mjs [characterId ...] [first]   (first: only outfit 1)
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -82,7 +82,7 @@ const CHARS = {
     'golden martial-arts jacket with a red dragon pattern, red pants, red headband, no mask, no hood',
     'green-and-black striped shirt, black pants, yellow beanie, no mask',
   ]],
-  // Replaces Sprout the monster in the game once her pictures exist.
+  // Replaced Sprout the monster (user decision).
   bella: ['A graceful cheerful young woman ballerina with long loose blonde hair, mostly straight with soft gentle small waves, falling over her shoulders, light skin with rosy cheeks, blue eyes', [
     'pink ballerina outfit: pink long-sleeved ballet bodice with a small satin bow, layered fluffy pink tulle tutu skirt, light pink tights, pink ballet slippers with ribbons around the ankles, a small pink satin bow in the hair',
     'white swan ballerina outfit with soft feather details, white tutu, white tights, white ballet slippers, small silver tiara',
@@ -122,12 +122,13 @@ const VIEWS = {
 
 let only = process.argv.slice(2);
 const viewsMode = only.includes('views');
-only = only.filter(a => a !== 'views');
+const LAST = only.includes('first') ? 1 : 8;
+only = only.filter(a => a !== 'views' && a !== 'first');
 fs.mkdirSync(RAW, { recursive: true });
 if (viewsMode) {
   // Back + side view for every outfit picture that exists (outfit 1 of all characters first).
   try {
-    for (let n = 1; n <= 8; n++) for (const id of Object.keys(CHARS)) {
+    for (let n = 1; n <= LAST; n++) for (const id of Object.keys(CHARS)) {
       if (only.length && !only.includes(id)) continue;
       const rawFront = path.join(RAW, `${id}-${n}.png`);
       if (!fs.existsSync(path.join(OUT, id, `${n}.png`)) || !fs.existsSync(rawFront)) continue;
@@ -150,7 +151,7 @@ if (viewsMode) {
 }
 try {
   // Outfit 1 for every character first, then outfit 2 for all, and so on.
-  for (let n = 1; n <= 8; n++) for (const [id, [base, outfits]] of Object.entries(CHARS)) {
+  for (let n = 1; n <= LAST; n++) for (const [id, [base, outfits]] of Object.entries(CHARS)) {
     if (only.length && !only.includes(id)) continue;
     const raw1 = path.join(RAW, `${id}-1.png`);
     {

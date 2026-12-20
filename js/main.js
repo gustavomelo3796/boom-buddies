@@ -374,7 +374,7 @@ $('charDone').onclick = () => {
 };
 
 // ---------- MATCH (host) ----------
-const BOT_NAMES = ['Bot Bella', 'Bot Bo', 'Bot Pip', 'Bot Max'];
+const BOT_NAMES = ['Bot Bea', 'Bot Bo', 'Bot Pip', 'Bot Max'];
 function startMatch() {
   const st = lobby.settings;
   const players = [];

@@ -1,5 +1,5 @@
 import { assetList, hasAsset } from './manifest.js';
-// Eight original cartoon characters (4 women, 3 men, 1 cute monster), each with 8 free outfits.
+// Eight original cartoon characters (5 women, 3 men), each with 8 free outfits.
 // Everything is drawn with Canvas paths: big heads, big eyes, thick outlines.
 
 const OUT = '#2b1d14';
@@ -98,16 +98,17 @@ export const CHARACTERS = [
     ],
   },
   {
-    id: 'sprout', name: 'Sprout', role: 'Cute Monster', gender: 'x', monster: true, color: '#5fcf4a', skin: '#6fd65a', hair: '#3aa63a', eyes: '#2b6a1f',
+    id: 'bella', name: 'Bella', role: 'Ballerina', gender: 'f', color: '#ff8fc4', skin: '#ffdcc8', hair: '#f7cd74', hairStyle: 'long', eyes: '#2f7fd6',
+    face: [0.5, 0.205, 0.37], // where her face is in her pictures (middle x, middle y, size): blonde hair is too close to skin to find it by colour
     outfits: [
-      ['Fresh Sprout', '#6fd65a', '#c9f5a8', '#ff7aa8', 'none', 'none'],
-      ['Berry Blob', '#ff7aa8', '#ffd0e2', '#ffd84a', 'bow', 'none'],
-      ['Blueberry', '#5aa8ff', '#cfe6ff', '#ffffff', 'beanie', 'scarf'],
-      ['Pumpkin Patch', '#ff9a3c', '#ffe0b8', '#3aa63a', 'straw', 'none'],
-      ['Snowball', '#eef6ff', '#ffffff', '#5aa8ff', 'santa', 'scarf'],
-      ['Lava Pup', '#ff5a4a', '#ffc2a8', '#ffd84a', 'samurai', 'belt'],
-      ['Party Bean', '#ffd84a', '#fff3b8', '#9b4dff', 'party', 'stars'],
-      ['Monster King', '#9b6bff', '#e2d4ff', '#ffd84a', 'crown', 'cape'],
+      ['Prima Ballerina', '#f886bd', '#ffc3de', '#ff5fa8', 'bow', 'none'],
+      ['White Swan', '#ffffff', '#f2f6ff', '#c9d6ea', 'tiara', 'none'],
+      ['Lavender Dream', '#c3a1f5', '#e2d2ff', '#ffffff', 'flowers', 'stars'],
+      ['Snowflake', '#8fd0ff', '#d6efff', '#ffffff', 'tiara', 'stars'],
+      ['Practice Day', '#ff9fcb', '#9aa3b2', '#ff6fa5', 'none', 'none'],
+      ['Holiday Ballet', '#d9282f', '#ffffff', '#ffffff', 'santa', 'none'],
+      ['Forest Fairy', '#7fdcae', '#c9f5dd', '#3aa64a', 'flowers', 'none'],
+      ['Golden Royal', '#f2c14e', '#fff1c9', '#f2c14e', 'crown', 'none'],
     ],
   },
 ];
@@ -188,6 +189,11 @@ function hairFront(ctx, ch, view) {
       if (view === 'back') { circle(ctx, 0, HEAD_Y - 2, 32); fs(ctx, c); break; }
       ctx.beginPath(); ctx.arc(0, HEAD_Y, 33, Math.PI * 1.0, Math.PI * 2.0); ctx.quadraticCurveTo(12, HEAD_Y - 20, -8, HEAD_Y - 14); ctx.quadraticCurveTo(-24, HEAD_Y - 8, -33, HEAD_Y + 4); fs(ctx, c);
       if (view === 'front') { ellipse(ctx, 34, -70, 8, 18); fs(ctx, c); }
+      break;
+    case 'long':
+      if (view === 'back') { rr(ctx, -34, HEAD_Y - 33, 68, 78, 30); fs(ctx, c); break; }
+      ctx.beginPath(); ctx.arc(0, HEAD_Y, 33, Math.PI * 1.0, Math.PI * 2.0); ctx.quadraticCurveTo(12, HEAD_Y - 20, -8, HEAD_Y - 14); ctx.quadraticCurveTo(-24, HEAD_Y - 8, -33, HEAD_Y + 4); fs(ctx, c);
+      for (const x of [-33, 33]) { ellipse(ctx, x, -64, 8, 26); fs(ctx, c, 2.5); }
       break;
     case 'braids':
       if (view === 'back') { circle(ctx, 0, HEAD_Y - 2, 32); fs(ctx, c); break; }
@@ -485,7 +491,6 @@ export function outfitOf(charIdx, outfitIdx) {
  */
 function renderCharacter(ctx, charIdx, outfitIdx, x, y, size, dir = 'down', t = 0, opts = {}) {
   const { ch, o } = outfitOf(charIdx, outfitIdx);
-  if (ch.monster) return drawMonster(ctx, ch, o, x, y, size, dir, t, opts);
   const view = dir === 'up' ? 'back' : dir === 'down' ? 'front' : 'side';
   const sc = size / 100 * 1.12;
   const walk = opts.walk || 0;
@@ -588,6 +593,7 @@ async function loadPictures() {
       const img = new Image();
       img.onload = () => {
         const pic = preparePicture(img);
+        if (pic && ch.face) pic.face = { x: pic.w * ch.face[0], y: pic.h * ch.face[1], s: pic.h * ch.face[2] };
         if (pic) { pictures.set(ci + '|' + oi + view, pic); cache.clear(); dispatchEvent(new Event('bb-art')); }
       };
       img.src = `assets/characters/${ch.id}/${oi + 1}${view}.png`;
@@ -680,7 +686,7 @@ function findFace(c) {
     if (gr > 0.68 && gr < 0.92 && br > 0.6 && br < 0.88 && r > g && g > b) { rows[y]++; sumX[y] += x; }
   }
   const peak = Math.max(...rows);
-  if (peak < w * 0.08) return null; // no skin (the monster): use the default crop
+  if (peak < w * 0.08) return null; // no skin: use the default crop
   // Grow one connected band of skin rows out from the fullest row (skips hands/neck lower down).
   const py = rows.indexOf(peak), lim = peak * 0.25, gap = Math.max(3, h * 0.01);
   let y0 = py, y1 = py, miss = 0;
@@ -710,7 +716,6 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
   const face = dir === 'left' ? -1 : 1;
   const front = pictureFor(ci, oi);
   const h = size * Math.min(PIC_MAX, PIC_FILL / front.fill), sc = h / pic.h, w = pic.w * sc;
-  const mon = CHARACTERS[ci % CHARACTERS.length].monster;
 
   // ---- pose ----
   const lvl = opts.speed || 0, run = lvl >= 2;
@@ -822,7 +827,7 @@ function drawPicture(ctx, ci, oi, x, y, size, dir, t, opts) {
   drawLeg(0, pic.split, legs[0]);
   drawLeg(pic.split, pic.w - pic.split, legs[1]);
   // body, then the head on top so it can move a little on its own
-  const f = !mon && pic.face;
+  const f = pic.face;
   const neck = f ? Math.min(pic.hip - ov, Math.round(f.y + f.s * 0.3)) : 0;
   if (neck > pic.h * 0.15) {
     const ov2 = Math.round(pic.h * 0.03);
@@ -846,73 +851,12 @@ export function drawPortrait(ctx, charIdx, outfitIdx, cx, cy, size) {
   const pic = pictureFor(charIdx, outfitIdx);
   if (pic) { // top part of the picture = the head
     // Face sits roughly 20-55% down the picture (below hats and hair tops).
-    const mon = CHARACTERS[charIdx % CHARACTERS.length].monster;
-    const f = (!mon && pic.face) || { x: pic.w / 2, y: pic.h * (mon ? 0.4 : 0.36), s: pic.h * (mon ? 0.56 : 0.44) };
+    const f = pic.face || { x: pic.w / 2, y: pic.h * 0.36, s: pic.h * 0.44 };
     const sw = f.s, sx = f.x - sw / 2, sy = f.y - sw / 2;
     ctx.drawImage(pic.c, sx, sy, sw, sw, cx - size / 2, cy, size, size);
     return;
   }
   // Head centred in a box of the given size.
   const ch = CHARACTERS[charIdx % CHARACTERS.length];
-  if (ch.monster) drawCharacter(ctx, charIdx, outfitIdx, cx, cy + size * 1.0, size * 0.85, 'down', 1, { headOnly: true });
-  else drawCharacter(ctx, charIdx, outfitIdx, cx, cy + size * 1.32, size * 0.92, 'down', 1, { headOnly: true });
-}
-
-// ---------- the cute monster ----------
-function drawMonster(ctx, ch, o, x, y, size, dir, t, opts) {
-  const view = dir === 'up' ? 'back' : dir === 'down' ? 'front' : 'side';
-  const sc = size / 100 * 1.12;
-  const walk = opts.walk || 0;
-  const squish = opts.walk ? Math.sin(walk * 2) * 0.04 : 0;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale((dir === 'left' ? -sc : sc) * (1 + squish), sc * (1 - squish));
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const body = o.top, belly = o.bottom;
-  if (o.extra === 'cape') { ctx.beginPath(); ctx.moveTo(-30, -70); ctx.lineTo(-44, -6); ctx.lineTo(44, -6); ctx.lineTo(30, -70); ctx.closePath(); fs(ctx, o.accent); }
-  if (!opts.headOnly) {
-    const sw = Math.sin(walk) * 5;
-    for (const [fx, s2] of [[-16, sw], [16, -sw]]) { ellipse(ctx, fx, -5 + Math.min(0, s2) * 0.4, 13, 8); fs(ctx, shade(body, -40)); }
-    for (const ax of [-44, 44]) { if (view === 'side' && ax < 0) continue; ellipse(ctx, ax, -46 + (ax < 0 ? sw : -sw) * 0.5, 9, 14); fs(ctx, body); }
-  }
-  // sprout leaves on top
-  const hatless = o.hat === 'none' || o.hat === 'bow';
-  if (hatless) {
-    ctx.beginPath(); ctx.moveTo(0, -100); ctx.lineTo(0, -116); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = '#3aa63a'; ctx.stroke();
-    ctx.save(); ctx.translate(0, -116);
-    for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(sgn * 10, -16, sgn * 24, -8); ctx.quadraticCurveTo(sgn * 12, 4, 0, 0); fs(ctx, '#4cc23f', 2.5); }
-    ctx.restore();
-  }
-  // round bean body
-  ctx.beginPath();
-  ctx.moveTo(0, -104);
-  ctx.bezierCurveTo(30, -104, 44, -80, 44, -50);
-  ctx.bezierCurveTo(44, -18, 28, -6, 0, -6);
-  ctx.bezierCurveTo(-28, -6, -44, -18, -44, -50);
-  ctx.bezierCurveTo(-44, -80, -30, -104, 0, -104);
-  fs(ctx, body, 3.5);
-  ctx.save(); ctx.clip();
-  ellipse(ctx, -14, -86, 12, 6); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fill();
-  if (view !== 'back') { ellipse(ctx, view === 'side' ? 8 : 0, -26, 26, 20); ctx.fillStyle = belly; ctx.fill(); }
-  // freckle spots
-  ctx.fillStyle = shade(body, -25);
-  for (const [sx, sy] of [[-30, -60], [32, -40], [-24, -30], [28, -76]]) { circle(ctx, sx, sy, 3.5); ctx.fill(); }
-  ctx.restore();
-  if (view !== 'back') {
-    ctx.save(); if (view === 'side') { ctx.translate(10, 0); ctx.scale(0.85, 1); }
-    bigEyes(ctx, ch.eyes, false, !!opts.blink, -66);
-    // happy open mouth
-    ctx.beginPath(); ctx.moveTo(-12, -46); ctx.quadraticCurveTo(0, -30, 12, -46); ctx.closePath(); fs(ctx, '#7a2030', 2.5);
-    ellipse(ctx, 0, -38, 5, 3); ctx.fillStyle = '#ff7a8a'; ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillRect(-7, -46, 4, 4); ctx.fillRect(3, -46, 4, 4);
-    ctx.globalAlpha = 0.35; ctx.fillStyle = '#ff6f7f'; ellipse(ctx, -27, -50, 6, 3.5); ctx.fill(); ellipse(ctx, 27, -50, 6, 3.5); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.restore();
-  }
-  if (!opts.headOnly && (o.extra === 'scarf' || o.extra === 'belt' || o.extra === 'stars')) {
-    if (o.extra === 'scarf') { rr(ctx, -32, -40, 64, 10, 5); fs(ctx, o.accent, 2.5); }
-    if (o.extra === 'belt') { rr(ctx, -42, -24, 84, 8, 4); fs(ctx, o.accent, 2.5); }
-    if (o.extra === 'stars' && view !== 'back') { star(ctx, -24, -24, 6, o.accent); star(ctx, 26, -20, 5, o.accent); }
-  }
-  if (o.hat !== 'none') { ctx.save(); ctx.translate(0, 8); hat(ctx, o.hat, o, view); ctx.restore(); }
-  ctx.restore();
+  drawCharacter(ctx, charIdx, outfitIdx, cx, cy + size * 1.32, size * 0.92, 'down', 1, { headOnly: true });
 }
